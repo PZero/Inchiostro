@@ -130,11 +130,10 @@ const G = (() => {
   }
 
   /* --- smoothing Catmull-Rom (pts piatti: x,y,r) --- */
-  function interp(p, step) {
-    const n = p.length / 3;
-    if (n < 3) return p.slice();
-    const o = [], I = i => clamp(i, 0, n - 1) * 3;
-    for (let i = 0; i < n - 1; i++) {
+  /* Catmull-Rom sui segmenti [i0, i1) — il segmento i dipende dai punti i-1..i+2 */
+  function interpRange(p, i0, i1, step, o = []) {
+    const n = p.length / 3, I = i => clamp(i, 0, n - 1) * 3;
+    for (let i = i0; i < i1; i++) {
       const a = I(i - 1), b = I(i), c = I(i + 1), d = I(i + 2);
       const len = hyp(p[c] - p[b], p[c + 1] - p[b + 1]);
       const k = Math.max(1, Math.min(24, Math.ceil(len / step)));
@@ -144,7 +143,12 @@ const G = (() => {
         o.push(f(0), f(1), p[b + 2] + (p[c + 2] - p[b + 2]) * t);
       }
     }
-    const l = (n - 1) * 3;
+    return o;
+  }
+  function interp(p, step) {
+    const n = p.length / 3;
+    if (n < 3) return p.slice();
+    const o = interpRange(p, 0, n - 1, step), l = (n - 1) * 3;
     o.push(p[l], p[l + 1], p[l + 2]);
     return o;
   }
@@ -165,19 +169,31 @@ const G = (() => {
       if (it.closed) k.z();
       return;
     }
+    /* Cerchi solo alle estremità e nelle curve strette. Nelle curve dolci (quasi tutte, dopo
+       l'interpolazione) i quadrilateri si allungano un po' e si sovrappongono: coprono la fessura
+       esterna senza cerchi, che costano molto di più da rasterizzare. */
+    const smooth = new Uint8Array(n);
+    let px = 0, py = 0, has = false;
+    for (let i = 0; i < n - 1; i++) {
+      let dx = p[i * 3 + 3] - p[i * 3], dy = p[i * 3 + 4] - p[i * 3 + 1]; const L = hyp(dx, dy);
+      if (L < 1e-4) { has = false; continue; }
+      dx /= L; dy /= L;
+      if (has && px * dx + py * dy > 0.978) smooth[i] = 1;
+      px = dx; py = dy; has = true;
+    }
     for (let i = 0; i < n; i++) {
       const x = p[i * 3], y = p[i * 3 + 1], r = p[i * 3 + 2];
-      k.c(x, y, r);
-      if (i < n - 1) {
-        const x2 = p[i * 3 + 3], y2 = p[i * 3 + 4], r2 = p[i * 3 + 5];
-        let dx = x2 - x, dy = y2 - y;
-        const L = hyp(dx, dy);
-        if (L < 1e-4) continue;
-        dx /= L; dy /= L;
-        const nx = -dy, ny = dx;
-        k.m(x + nx * r, y + ny * r); k.l(x - nx * r, y - ny * r);
-        k.l(x2 - nx * r2, y2 - ny * r2); k.l(x2 + nx * r2, y2 + ny * r2); k.z();
-      }
+      if (!smooth[i]) k.c(x, y, r);
+      if (i === n - 1) break;
+      const x2 = p[i * 3 + 3], y2 = p[i * 3 + 4], r2 = p[i * 3 + 5];
+      let dx = x2 - x, dy = y2 - y;
+      const L = hyp(dx, dy);
+      if (L < 1e-4) continue;
+      dx /= L; dy /= L;
+      const e0 = smooth[i] ? r * 0.14 : 0, e1 = smooth[i + 1] ? r2 * 0.14 : 0;
+      const ax = x - dx * e0, ay = y - dy * e0, bx = x2 + dx * e1, by = y2 + dy * e1, nx = -dy, ny = dx;
+      k.m(ax + nx * r, ay + ny * r); k.l(ax - nx * r, ay - ny * r);
+      k.l(bx - nx * r2, by - ny * r2); k.l(bx + nx * r2, by + ny * r2); k.z();
     }
   }
   function toPath2D(it) {
@@ -303,5 +319,5 @@ const G = (() => {
     return null;
   }
 
-  return { uid, clamp, inFill, distSeg, corners, itemBox, center, union, hitItem, sweepHit, inPoly, inLasso, interp, toPath2D, toSVGPath, xform, IDT, recognize };
+  return { uid, clamp, inFill, distSeg, corners, itemBox, center, union, hitItem, sweepHit, inPoly, inLasso, interp, interpRange, toPath2D, toSVGPath, xform, IDT, recognize };
 })();

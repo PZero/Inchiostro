@@ -268,7 +268,37 @@ const A = (() => {
     let pts;
     if (a.shape) { const r = avgR(a.pts); pts = a.shape.pts.flatMap(p => [p[0], p[1], r]); }
     else pts = a.pts.length > 9 ? G.interp(a.pts, 3 / S.view.z) : a.pts;
-    return { type: 'stroke', tool: a.tool, color: a.color, pts, cw: !!a.shape, bb: { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 } };
+    return liveItem(a, pts, !!a.shape);
+  }
+  const liveItem = (a, pts, cw) => ({ type: 'stroke', tool: a.tool, color: a.color, pts, cw, bb: { x0: -1e9, y0: -1e9, x1: 1e9, y1: 1e9 } });
+  /* Tratto in corso: la parte già definitiva (i segmenti Catmull-Rom che non cambiano più) viene
+     "cotta" una volta sola su un canvas di appoggio; a ogni frame si ridisegna solo la coda.
+     Così il costo per frame resta costante anche per tratti lunghissimi. */
+  const bake = document.createElement('canvas'), bctx = bake.getContext('2d');
+  function drawLiveStroke(a, pd) {
+    const n = a.pts.length / 3, v = S.view, key = `${v.x}|${v.y}|${v.z}|${cLive.width}|${cLive.height}`;
+    let L = a.lv;
+    if (!L || L.key !== key) {
+      if (bake.width !== cLive.width || bake.height !== cLive.height) { bake.width = cLive.width; bake.height = cLive.height; }
+      bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, bake.width, bake.height);
+      L = a.lv = { key, done: 0, last: null, step: 3 / v.z };
+    }
+    const o = { dark: pd, z: v.z, flat: true };
+    const fin = n - 2; // segmenti [0, fin) definitivi
+    if (fin > L.done) {
+      const seg = L.last ? L.last.slice() : [];
+      G.interpRange(a.pts, L.done, fin, L.step, seg);
+      worldT(bctx);
+      R.drawItem(bctx, liveItem(a, seg, false), o);
+      L.last = seg.slice(-3); L.done = fin;
+    }
+    live.setTransform(1, 0, 0, 1, 0, 0);
+    if (L.done) live.drawImage(bake, 0, 0);
+    worldT(live);
+    const tail = L.last ? L.last.slice() : [];
+    if (n >= 2) G.interpRange(a.pts, L.done, n - 1, L.step, tail);
+    const l = (n - 1) * 3; tail.push(a.pts[l], a.pts[l + 1], a.pts[l + 2]);
+    R.drawItem(live, liveItem(a, tail, false), o);
   }
   function drawLive() {
     live.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -282,8 +312,8 @@ const A = (() => {
       R.drawItems(live, list, { dark: pd, z: S.view.z * t.s });
     }
     if (a && a.kind === 'draw' && a.pts.length) {
-      worldT(live);
-      R.drawItem(live, liveStroke(a), { dark: pd, z: S.view.z, flat: true });
+      if (!a.shape && !a.straight && a.tool !== 'hl' && a.pts.length > 9) drawLiveStroke(a, pd);
+      else { a.lv = null; worldT(live); R.drawItem(live, liveStroke(a), { dark: pd, z: S.view.z, flat: true }); }
     }
   }
   function selBox() {
@@ -682,8 +712,14 @@ const A = (() => {
       if (a.straight && a.tool === 'hl') it.sq = true;
     }
     Object.assign(it, { id: G.uid(), type: 'stroke', color: a.color, z: nextZ() });
+    const pend = needF & 1;
     edit([{ id: it.id, a: finish(it) }]);
-    need(3);
+    if (!pend && it.tool !== 'hl' && !S.prev) {
+      // il nuovo tratto sta sopra a tutto: basta aggiungerlo, senza ridisegnare la pagina
+      worldT(ink); R.drawItem(ink, it, { dark: paperDark(), z: S.view.z });
+      needF = (needF & ~1) | 8;
+    }
+    need(6);
   }
 
   /* --- gomma --- */
