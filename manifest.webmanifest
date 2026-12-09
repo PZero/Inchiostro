@@ -1,0 +1,27 @@
+{
+  "name": "Inchiostro — Appunti a mano libera",
+  "short_name": "Inchiostro",
+  "description": "Foglio infinito per penna e touch, con pagine-cornice ed esportazione PDF.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
+  "background_color": "#f2f0eb",
+  "theme_color": "#2f5bea",
+  "categories": ["productivity", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nuovo foglio", "short_name": "Nuovo", "url": "./?new=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/x-inchiostro-note": [".note"] } }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}
