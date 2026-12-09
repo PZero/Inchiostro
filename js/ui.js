@@ -90,10 +90,10 @@
   function renderFavs() {
     const box = $('#favs'); if (!box) return;
     box.innerHTML = S.favs.map((f, i) => {
-      const o = S.opts[f.tool] || {}, on = S.tool === f.tool && o.color === f.color && o.size === f.size;
-      const d = f.tool === 'hl' ? 0 : Math.max(8, Math.min(24, 6 + f.size * 1.1));
+      const o = S.opts[f.tool] || {}, on = S.tool === f.tool && o.color === f.color;
+      const d = 16;
       const shape = f.tool === 'hl' ? `class="hl" style="width:24px;height:12px;background:${esc(f.color)}"` : `class="${f.tool === 'marker' ? 'mk' : ''}" style="width:${d}px;height:${d}px;background:${esc(f.color)}"`;
-      return `<button class="fav${on ? ' on' : ''}" data-i="${i}" title="Preferito ${i + 1}: ${esc(TOOLS.find(t => t.id === f.tool)?.name)} · tieni premuto per salvare lo stile attuale"><i ${shape}></i></button>`;
+      return `<button class="fav${on ? ' on' : ''}" data-i="${i}" title="Preferito ${i + 1}: ${esc(TOOLS.find(t => t.id === f.tool)?.name)} · cambia solo il colore, lo spessore resta · tieni premuto per salvare il colore attuale"><i ${shape}></i></button>`;
     }).join('');
     box.querySelectorAll('.fav').forEach(b => {
       const i = +b.dataset.i;
@@ -102,13 +102,13 @@
       b.addEventListener('pointerup', () => clearTimeout(lp));
       b.addEventListener('pointerleave', () => clearTimeout(lp));
       b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(lp); if (!long) saveFav(i); long = true; });
-      b.addEventListener('click', () => { if (long) return; const f = S.favs[i]; S.opts[f.tool].color = f.color; S.opts[f.tool].size = f.size; setTool(f.tool); renderSizes(); saveSettings(); });
+      b.addEventListener('click', () => { if (long) return; const f = S.favs[i]; S.opts[f.tool].color = f.color; setTool(f.tool); renderSizes(); saveSettings(); });
     });
   }
   function saveFav(i) {
     const o = S.opts[S.tool];
     if (!o || !o.color) { A.toast('Scegli prima penna, pennarello o evidenziatore'); return; }
-    S.favs[i] = { tool: S.tool, color: o.color, size: o.size };
+    S.favs[i] = { tool: S.tool, color: o.color };
     saveSettings(); renderFavs(); A.toast(`Preferito ${i + 1} aggiornato`);
   }
 
