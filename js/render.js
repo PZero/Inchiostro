@@ -74,7 +74,7 @@ const R = (() => {
     }
     const pat = doc.pattern || 'dots';
     if (pat === 'none' || opt.noPattern) return;
-    let s = (doc.spacing || 32) * v.z;
+    let s = (doc.spacing || 32) * (doc.unit || 1) * v.z;
     while (s < 12) s *= 2;
     const ox = ((v.x % s) + s) % s, oy = ((v.y % s) + s) % s;
     const dk = key === 'dark';

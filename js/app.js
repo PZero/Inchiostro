@@ -11,7 +11,7 @@ const A = (() => {
 
   const DEF = {
     curve: 'linear', minW: 0.45, stab: 25, palmMs: 150, oneFinger: 'pan', fingerDraw: false, tapGestures: true,
-    barrel: 'eraser', wheel: 'zoom', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
+    barrel: 'eraser', wheel: 'zoom', adaptive: true, shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
   };
   const S = {
     doc: null, byId: new Map(), grid: new Map(), frames: [], view: { x: 0, y: 0, z: 1 },
@@ -178,7 +178,17 @@ const A = (() => {
 
   /* ---------- vista ---------- */
   let anim = 0;
-  function clampZ(z) { return G.clamp(z, 0.02, 20); }
+  // scala del documento: con lo zoom adattivo, il livello a cui si scrive diventa il nuovo 100%
+  const U = () => (S.doc && S.doc.unit) || 1;
+  function clampZ(z) { return G.clamp(z, 0.005 / U(), 100 / U()); }
+  function adaptScale() {
+    if (!S.set.adaptive || !S.doc) return;
+    const d = S.view.z * U();
+    if (d >= 0.5 && d <= 2) return;
+    S.doc.unit = 1 / S.view.z;
+    Store.putDoc(docRecord()).catch(() => { });
+    need(15); A.toast('Scala adattata: ora scrivi al 100%');
+  }
   function zoomAt(sx, sy, f) {
     const v = S.view, nz = clampZ(v.z * f);
     v.x = sx - (sx - v.x) * nz / v.z; v.y = sy - (sy - v.y) * nz / v.z; v.z = nz;
@@ -204,7 +214,7 @@ const A = (() => {
   }
   function fitRect(r, animate = true, pad = 56) {
     const top = 64, bw = r.x1 - r.x0 || 1, bh = r.y1 - r.y0 || 1;
-    const z = clampZ(Math.min((W - pad * 2) / bw, (H - top - pad * 2) / bh, 4));
+    const z = clampZ(Math.min((W - pad * 2) / bw, (H - top - pad * 2) / bh, 4 / U()));
     const t = { z, x: W / 2 - (r.x0 + bw / 2) * z, y: (H + top) / 2 - (r.y0 + bh / 2) * z };
     animate ? animateTo(t) : (S.view = t, need(7), viewChanged());
   }
@@ -611,6 +621,7 @@ const A = (() => {
 
   /* --- disegno --- */
   function startDraw(e, tool) {
+    adaptScale();
     const o = S.opts[tool];
     const a = startAct(e, { kind: 'draw', tool, color: o.color, size: o.size, pts: [], sm: null, shape: null, straight: tool === 'hl' && o.straight });
     cLive.style.mixBlendMode = tool === 'hl' ? (paperDark() ? 'screen' : 'multiply') : 'normal';
@@ -629,13 +640,14 @@ const A = (() => {
     a.sm = [x, y];
     if (L && Math.hypot(x - a.pts[L - 3], y - a.pts[L - 2]) * z < 0.9) return false;
     let r;
-    if (a.tool === 'pen') r = a.size / 2 * (S.set.minW + (1 - S.set.minW) * curve(p));
+    const u = U();
+    if (a.tool === 'pen') r = a.size / 2 * u * (S.set.minW + (1 - S.set.minW) * curve(p));
     else if (a.tool === 'marker') {
       const dir = L ? Math.atan2(y - a.pts[L - 2], x - a.pts[L - 3]) : null;
       const f = dir === null ? 0.6 : 0.26 + 0.74 * Math.abs(Math.sin(dir - Math.PI / 4));
       const tilt = Math.min(Math.hypot(e.tiltX || 0, e.tiltY || 0), 70) / 70;
-      r = a.size / 2 * f * (1 + tilt * 0.9) * (e.pointerType === 'pen' ? 0.6 + 0.4 * curve(p) : 1);
-    } else r = a.size / 2;
+      r = a.size / 2 * u * f * (1 + tilt * 0.9) * (e.pointerType === 'pen' ? 0.6 + 0.4 * curve(p) : 1);
+    } else r = a.size / 2 * u;
     if (L && a.tool !== 'hl') r = a.pts[L - 1] * 0.4 + r * 0.6;
     if (a.straight || straight) {
       if (L >= 3) a.pts.length = 3;
@@ -662,7 +674,7 @@ const A = (() => {
     if (!a.pts.length) { need(2); return; }
     let it;
     if (a.shape) {
-      const r = a.tool === 'pen' ? Math.max(avgR(a.pts), a.size * 0.35) : avgR(a.pts);
+      const r = a.tool === 'pen' ? Math.max(avgR(a.pts), a.size * 0.35 * U()) : avgR(a.pts);
       it = { tool: a.tool, pts: a.shape.pts.flatMap(p => [p[0], p[1], r]), cw: true, closed: !!a.shape.closed };
     } else {
       const pts = a.pts.length > 6 && !a.straight ? G.interp(a.pts, 2.2 / S.view.z) : a.pts.slice();
@@ -928,20 +940,22 @@ const A = (() => {
     return ids;
   }
   function addFrame(r, title) {
-    const f = { id: G.uid(), x: r.x, y: r.y, w: r.w, h: r.h, title: title || '', color: null, locked: false };
+    const f = { id: G.uid(), x: r.x, y: r.y, w: r.w, h: r.h, title: title || '', color: null, locked: false, u: U() };
     frameEdit(() => S.frames.push(f));
     S.selFrame = f.id; A.onSel(); need(5);
     return f;
   }
   function frameFromSel() {
     const b = selBox(); if (!b) return;
-    const m = 48;
+    const m = 48 * U();
     addFrame({ x: b.x0 - m, y: b.y0 - m, w: b.x1 - b.x0 + m * 2, h: b.y1 - b.y0 + m * 2 });
     S.sel.clear(); A.onSel();
     A.toast('Pagina creata');
   }
   function addPreset(w, h) {
+    adaptScale();
     const [cx, cy] = toW(W / 2, H / 2);
+    w *= U(); h *= U();
     const f = addFrame({ x: cx - w / 2, y: cy - h / 2, w, h });
     fitRect({ x0: f.x, y0: f.y - 30, x1: f.x + f.w, y1: f.y + f.h });
   }
@@ -1001,7 +1015,7 @@ const A = (() => {
       else if (k === 'x') { if (S.sel.size) { cutSel(); e.preventDefault(); } }
       else if (k === 'd') { e.preventDefault(); duplicateSel(); }
       else if (k === 'a') { e.preventDefault(); selectAll(); }
-      else if (k === '0') { e.preventDefault(); setZoom(1); }
+      else if (k === '0') { e.preventDefault(); setZoom(1 / U()); }
       else if (k === '1') { e.preventDefault(); fitContent(); }
       else if (k === '=' || k === '+') { e.preventDefault(); setZoom(S.view.z * 1.25); }
       else if (k === '-') { e.preventDefault(); setZoom(S.view.z / 1.25); }
@@ -1039,7 +1053,7 @@ const A = (() => {
   resize();
 
   return {
-    S, DEF, ACCENT, need, toW, toS, edit, commit, frameEdit, undo, redo, finish, nextZ, cloneFrames,
+    S, DEF, ACCENT, U, adaptScale, need, toW, toS, edit, commit, frameEdit, undo, redo, finish, nextZ, cloneFrames,
     saveNow, flush, openDoc, createDoc, newDocObj, setDoc, makeThumb, docRecord,
     zoomAt, setZoom, fitRect, fitContent, contentBounds, animateTo, viewSize: () => [W, H],
     selBox, selCornersS, clearSel, deleteSel, duplicateSel, copySel, cutSel, pasteInternal, recolorSel, lockSel, unlockAll, zOrderSel, selectAll, insertItems,

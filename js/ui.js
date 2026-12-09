@@ -169,7 +169,7 @@
     pop.innerHTML = h; popKind = 'tool';
     const pv = () => {
       const e = pop.querySelector('#pPv'); if (!e) return;
-      const s = Math.max(2, Math.min(40, o.size * S.view.z));
+      const s = Math.max(2, Math.min(40, o.size * S.view.z * A.U()));
       e.innerHTML = t === 'text' ? `<b style="font-size:${Math.min(28, o.size * 0.7)}px;color:${esc(o.color)}">Aa</b>` : `<i style="width:${s}px;height:${s}px;background:${t === 'eraser' ? 'transparent' : esc(o.color)};${t === 'eraser' ? 'border:1.5px solid var(--muted)' : ''};${t === 'hl' ? 'border-radius:3px;opacity:.7' : ''}"></i>`;
     };
     bindSwatches(pop, c => { o.color = c; pv(); onTool(); saveSettings(); });
@@ -214,7 +214,7 @@
   $('#bPages').onclick = () => togglePages();
   $('#zIn').onclick = () => A.setZoom(S.view.z * 1.25);
   $('#zOut').onclick = () => A.setZoom(S.view.z / 1.25);
-  $('#zLabel').onclick = () => A.setZoom(1);
+  $('#zLabel').onclick = () => A.setZoom(1 / A.U());
   $('#zFit').onclick = () => A.fitContent();
   $('#zMap').onclick = () => { S.set.mini = !S.set.mini; saveSettings(); applyDock(); };
   A.onSave = st => { const d = $('#saveDot'); d.className = st === 'ok' ? '' : st; d.title = st === 'ok' ? (Store.persistent ? 'Salvato su questo dispositivo' : 'Salvato solo in memoria: usa Esporta › Backup') : st === 'err' ? 'Errore di salvataggio' : 'Salvataggio…'; };
@@ -224,7 +224,7 @@
     if (!$('#pages').hidden) schedulePages();
   };
   A.onDoc = () => { title.value = S.doc.title; closePops(); hideText(); onSel(); A.onState(); if (!$('#pages').hidden) renderPages(); };
-  A.onView = () => { $('#zLabel').textContent = Math.round(S.view.z * 100) + '%'; placeSelbar(); if (S.textEd) placeText(); };
+  A.onView = () => { { const d = S.view.z * A.U() * 100; $('#zLabel').textContent = (d < 10 ? d.toFixed(1) : Math.round(d)) + '%'; } placeSelbar(); if (S.textEd) placeText(); };
 
   /* ---------- barra di selezione ---------- */
   const selbar = $('#selbar');
@@ -315,8 +315,9 @@
   const ted = $('#textEd');
   function openText(it, wx, wy) {
     if (S.textEd) commitText();
-    const o = S.opts.text;
-    S.textEd = it ? { it, x: it.x, y: it.y, size: it.size, color: it.color } : { it: null, x: wx, y: wy - o.size * 0.6, size: o.size, color: o.color };
+    if (!it) A.adaptScale();
+    const o = S.opts.text, ts = o.size * A.U();
+    S.textEd = it ? { it, x: it.x, y: it.y, size: it.size, color: it.color } : { it: null, x: wx, y: wy - ts * 0.6, size: ts, color: o.color };
     ted.value = it ? it.text : '';
     if (it) A.edit([{ id: it.id, a: null }]); // nascosto durante la modifica (ripristinato al commit)
     ted.hidden = false; placeText();
@@ -348,8 +349,8 @@
   ted.addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); commitText(); } e.stopPropagation(); });
   A.openText = openText; A.commitText = commitText;
   A.addText = (txt, x, y) => {
-    const o = S.opts.text, m = R.measure(txt, o.size);
-    A.insertItems([{ type: 'text', text: txt, size: o.size, color: o.color, x, y, w: m.w, h: m.h, rot: 0 }]);
+    const o = S.opts.text, ts = o.size * A.U(), m = R.measure(txt, ts);
+    A.insertItems([{ type: 'text', text: txt, size: ts, color: o.color, x, y, w: m.w, h: m.h, rot: 0 }]);
   };
 
   /* ---------- pannello pagine ---------- */
@@ -438,6 +439,7 @@
       ${tog('tapGestures', 'Tocco con 2 dita = Annulla, 3 dita = Ripeti')}
       ${tog('fingerDraw', 'Disegna con il dito', 'Per schermi senza penna: un dito scrive, due dita navigano')}
       <h3>Mouse e interfaccia</h3>
+      ${tog('adaptive', 'Zoom adattivo', 'Se inizi a scrivere molto lontano dal 100% (sotto 50% o sopra 200%), quel livello diventa il nuovo 100%: spessori, testo e pagine restano naturali')}
       <div class="row"><span>Rotellina del mouse</span>${sel('wheel', [['zoom', 'Zoom'], ['scroll', 'Scorri (Ctrl = zoom)']])}</div>
       <div class="row"><span>Posizione barra strumenti</span>${sel('dock', [['left', 'Sinistra'], ['right', 'Destra (mancini)'], ['top', 'In alto'], ['bottom', 'In basso']])}</div>
       ${tog('mini', 'Mostra la minimappa')}
@@ -517,6 +519,8 @@
     return R.renderRegion(r, s, exportDoc(o), items, r.frame ? [] : S.frames, { pageBg: r.frame, pattern: o.pattern, darkUI: o.light ? false : A.darkUI() });
   }
   async function waitImages() { for (let i = 0; i < 40 && !R.imgsLoaded(); i++) await new Promise(r => setTimeout(r, 50)); }
+  // unità di scala: pagina = quella con cui è stata creata, altrimenti quella attuale del foglio
+  function unitOf(scope) { const f = S.frames.find(x => x.id === scope); return (f && f.u) || (f ? 1 : A.U()); }
   async function exportPDF(scopes, o) {
     A.toast('Preparo il PDF…');
     await loadScript('vendor/jspdf.umd.min.js');
@@ -525,8 +529,8 @@
     let pdf = null;
     for (const sc of scopes) {
       const r = regionOf(sc); if (!r) continue;
-      const w = (r.x1 - r.x0) * 0.75, h = (r.y1 - r.y0) * 0.75, ori = w > h ? 'l' : 'p';
-      const c = renderScope(sc, 2.2, o);
+      const u = unitOf(sc), w = (r.x1 - r.x0) * 0.75 / u, h = (r.y1 - r.y0) * 0.75 / u, ori = w > h ? 'l' : 'p';
+      const c = renderScope(sc, 2.2 / u, o);
       if (!pdf) pdf = new jsPDF({ orientation: ori, unit: 'pt', format: [w, h], compress: true });
       else pdf.addPage([w, h], ori);
       pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, w, h, undefined, 'FAST');
@@ -537,7 +541,7 @@
   }
   async function exportPNG(scope, o) {
     await waitImages();
-    const c = renderScope(scope, o.scale, o);
+    const c = renderScope(scope, o.scale / unitOf(scope), o);
     if (!c) { A.toast('Niente da esportare'); return; }
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
     await download(blob, safe(S.doc.title) + '.png');
@@ -562,7 +566,7 @@
       if (it.type === 'text') return `<g transform="${tr}"><text font-family="Segoe UI, system-ui, sans-serif" font-size="${f2(it.size)}" fill="${esc(R.adapt(it.color, dark))}">${String(it.text).split('\n').map((l, i) => `<tspan x="${f2(-it.w / 2)}" y="${f2(-it.h / 2 + i * it.size * 1.3 + it.size * 1.02)}" xml:space="preserve">${esc(l)}</tspan>`).join('')}</text></g>`;
       return `<g transform="${tr}"><image href="${esc(it.src)}" x="${f2(-it.w / 2)}" y="${f2(-it.h / 2)}" width="${f2(it.w)}" height="${f2(it.h)}" preserveAspectRatio="none"/></g>`;
     }).join('\n');
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(w)}" height="${f2(h)}" viewBox="${f2(r.x0)} ${f2(r.y0)} ${f2(w)} ${f2(h)}">\n<rect x="${f2(r.x0)}" y="${f2(r.y0)}" width="${f2(w)}" height="${f2(h)}" fill="${bg}"/>\n${body}\n</svg>`;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f2(w / unitOf(scope))}" height="${f2(h / unitOf(scope))}" viewBox="${f2(r.x0)} ${f2(r.y0)} ${f2(w)} ${f2(h)}">\n<rect x="${f2(r.x0)}" y="${f2(r.y0)}" width="${f2(w)}" height="${f2(h)}" fill="${bg}"/>\n${body}\n</svg>`;
     return download(new Blob([svg], { type: 'image/svg+xml' }), safe(S.doc.title) + '.svg');
   }
   function noteBlob(doc, items) {
@@ -670,7 +674,7 @@
     return lib;
   }
   async function importPDF(file) {
-    A.toast('Apro il PDF…');
+    A.adaptScale(); A.toast('Apro il PDF…');
     const lib = await loadPdfJs();
     const data = new Uint8Array(await readAs(file, 'readAsArrayBuffer'));
     const pdf = await lib.getDocument({ data }).promise;
@@ -686,10 +690,10 @@
       const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
-      const w = v1.width, h = v1.height;
+      const u = A.U(), w = v1.width * u, h = v1.height * u;
       items.push({ type: 'image', src: c.toDataURL('image/jpeg', 0.88), x, y, w, h, rot: 0, locked: true, pdf: true });
-      frames.push({ id: G.uid(), x, y, w, h, title: `${name} · p. ${i}`, color: null, locked: false });
-      y += h + 90;
+      frames.push({ id: G.uid(), x, y, w, h, title: `${name} · p. ${i}`, color: null, locked: false, u });
+      y += h + 90 * u;
     }
     A.insertItems(items, false);
     A.frameEdit(() => S.frames.push(...frames));
