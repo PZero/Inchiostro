@@ -217,7 +217,8 @@
         <button class="ib sm" data-a="back" title="Porta sullo sfondo">${ic('back')}</button>
         <button class="ib sm" data-a="lock" title="Blocca come sfondo (non selezionabile né cancellabile)">${ic('lock')}</button>
         <button class="ib sm" data-a="del" title="Elimina (Canc)">${ic('trash')}</button>
-        <i class="vsep"></i><button class="btn" data-a="page" title="Raggruppa in una pagina (G)">${ic('frame')}Crea pagina</button>`;
+        <i class="vsep"></i><button class="btn" data-a="page" title="Raggruppa in una pagina (G)">${ic('frame')}Crea pagina</button>
+        ${[...S.sel].some(id => { const i = S.byId.get(id); return i && i.type === 'stroke' && i.tool !== 'hl'; }) ? `<button class="btn" data-a="ocr" title="Converti la scrittura a mano in testo (offline)">${ic('text')}In testo</button>` : ''}`;
     } else if (f) {
       selbar.innerHTML = `<span class="lbl">Pagina ${S.frames.indexOf(f) + 1}</span>
         <button class="ib sm" data-a="frename" title="Rinomina (doppio tocco sull'etichetta)">${ic('edit')}</button>
@@ -265,6 +266,7 @@
       case 'lock': A.lockSel(); break;
       case 'del': A.deleteSel(); break;
       case 'page': A.frameFromSel(); break;
+      case 'ocr': convertSel(); break;
       case 'frename': renameFrame(f.id); break;
       case 'fcolor': {
         pop.innerHTML = `<h3>Colore cornice</h3><div class="sw">${FRAMEC.map(c => `<button data-c="${c || ''}" style="background:${c || 'repeating-linear-gradient(45deg,#ddd 0 4px,#fff 4px 8px)'}" title="${c ? c : 'Neutro'}" class="${(f.color || null) === c ? 'on' : ''}"></button>`).join('')}</div>`;
@@ -415,6 +417,9 @@
       <div class="row"><span>Rotellina del mouse</span>${sel('wheel', [['zoom', 'Zoom'], ['scroll', 'Scorri (Ctrl = zoom)']])}</div>
       <div class="row"><span>Posizione barra strumenti</span>${sel('dock', [['left', 'Sinistra'], ['right', 'Destra (mancini)'], ['top', 'In alto'], ['bottom', 'In basso']])}</div>
       ${tog('mini', 'Mostra la minimappa')}
+      <h3>Scrittura a mano in testo</h3>
+      <div class="row"><span>Modello offline<small id="htrState">${htrReady ? 'Pronto: funziona anche senza rete' : 'Circa 90 MB, scaricati una sola volta dal sito dell\u2019app'}</small></span><button class="btn" id="htrGet">${htrReady ? 'Verifica' : 'Scarica ora'}</button></div>
+      <p class="hint" style="margin-top:0">Seleziona la scrittura col lazo e premi «In testo». Il riconoscimento avviene sul PC; il modello è addestrato soprattutto sull\u2019inglese, quindi con accenti e corsivo stretto può sbagliare: il testo resta modificabile prima di confermare.</p>
       <h3>Scorciatoie</h3>
       <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–7</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span></div>
       <p class="hint">${Store.persistent ? 'I dati sono salvati in questo browser (IndexedDB) a ogni tratto.' : 'Il salvataggio locale non è disponibile qui: i fogli restano solo finché la pagina è aperta. Usa Esporta › Backup.'}</p>
@@ -429,6 +434,15 @@
       };
       el.addEventListener(el.type === 'range' ? 'input' : 'change', upd);
     });
+    c.querySelector('#htrGet').onclick = async () => {
+      const st = c.querySelector('#htrState'), bt = c.querySelector('#htrGet');
+      bt.disabled = true;
+      try {
+        await htr('load', [], m => { if (m.type === 'progress') st.textContent = `Scarico il modello: ${pct(m)}`; });
+        st.textContent = 'Pronto: funziona anche senza rete'; bt.textContent = 'Verifica';
+      } catch (e) { st.textContent = htrErr(e); }
+      bt.disabled = false;
+    };
     c.querySelector('[data-x]').onclick = closeModal;
     c.querySelector('[data-reset]').onclick = () => { Object.assign(S.set, A.DEF); saveSettings(); applyDock(); openSettings(); };
   }
@@ -778,6 +792,106 @@
     });
   }
 
+  /* ---------- scrittura a mano -> testo (offline) ---------- */
+  let htrW = null, htrSeq = 0, htrReady = false;
+  const htrCb = new Map();
+  const pct = m => m.total ? `${Math.round(m.loaded / m.total * 100)}% di ${Math.round(m.total / 1e6)} MB` : '…';
+  const htrErr = e => /Worker|module|import|Failed to fetch|NetworkError/i.test(String(e && e.message))
+    ? 'Il riconoscimento non è disponibile in questa finestra: usa l’app installata da GitHub Pages (la prima volta serve la rete per scaricare il modello).'
+    : 'Riconoscimento non riuscito: ' + ((e && e.message) || e);
+  function htr(kind, images, onMsg) {
+    if (!htrW) {
+      htrW = new Worker('js/htr-worker.js', { type: 'module' });
+      htrW.onmessage = e => { const m = e.data; if (m.type === 'progress') { for (const cb of htrCb.values()) cb(m); return; } const cb = htrCb.get(m.id); if (cb) cb(m); };
+      htrW.onerror = e => { const err = new Error(e.message || 'Worker module'); for (const cb of htrCb.values()) cb({ type: 'error', message: err.message }); htrCb.clear(); htrW.terminate(); htrW = null; };
+    }
+    return new Promise((res, rej) => {
+      const id = ++htrSeq;
+      htrCb.set(id, m => {
+        if (m.type === 'progress' || m.type === 'line') { onMsg && onMsg(m); return; }
+        htrCb.delete(id);
+        if (m.type === 'done') { if (!htrReady) { htrReady = true; Store.kvSet('htrReady', true); } res(m.texts); }
+        else rej(new Error(m.message));
+      });
+      htrW.postMessage({ id, kind, images });
+    });
+  }
+  // raggruppa i tratti in righe (per altezza) e le ordina dall'alto in basso
+  function inkLines(items) {
+    const its = items.filter(i => i.type === 'stroke' && i.tool !== 'hl');
+    if (!its.length) return [];
+    const hs = its.map(i => i.bb.y1 - i.bb.y0).sort((a, b) => a - b);
+    const med = Math.max(hs[Math.floor(hs.length / 2)], 6);
+    const lines = [];
+    // prima i tratti "pieni", poi punti, accenti e trattini si agganciano alla riga più vicina
+    const small = it => Math.max(it.bb.y1 - it.bb.y0, (it.bb.x1 - it.bb.x0) * 0.6) < med * 0.45;
+    const big = its.filter(i => !small(i)), dots = its.filter(small);
+    for (const it of (big.length ? big : its).sort((a, b) => (a.bb.y0 + a.bb.y1) - (b.bb.y0 + b.bb.y1))) {
+      const cy = (it.bb.y0 + it.bb.y1) / 2, h = it.bb.y1 - it.bb.y0;
+      let best = null, bd = Infinity;
+      for (const l of lines) { const d = Math.abs(cy - l.cy); if (d < bd) { bd = d; best = l; } }
+      if (best && bd < med * 0.75 + (h > med * 2 ? h * 0.25 : 0)) { best.items.push(it); best.n++; best.cy += (cy - best.cy) / best.n; }
+      else lines.push({ items: [it], cy, n: 1 });
+    }
+    if (big.length) for (const it of dots) {
+      const cy = (it.bb.y0 + it.bb.y1) / 2;
+      let best = lines[0], bd = Infinity;
+      for (const l of lines) { const d = Math.abs(cy - l.cy); if (d < bd) { bd = d; best = l; } }
+      best.items.push(it);
+    }
+    return lines.map(l => ({ items: l.items, bb: G.union(l.items.map(i => i.bb)) })).sort((a, b) => a.bb.y0 - b.bb.y0);
+  }
+  function rasterLine(line) {
+    const b = line.bb, h = Math.max(b.y1 - b.y0, 1), w = Math.max(b.x1 - b.x0, 1), pad = 14;
+    let sc = 72 / h;
+    if (w * sc > 1600) sc = 1600 / w;
+    const c = R.renderRegion({ x0: b.x0 - pad / sc, y0: b.y0 - pad / sc, x1: b.x1 + pad / sc, y1: b.y1 + pad / sc }, sc,
+      { paper: 'white', pattern: 'none' }, line.items.map(i => ({ ...i, color: '#000000' })), [], { darkUI: false, pattern: false });
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, rgb = new Uint8ClampedArray(c.width * c.height * 3);
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { rgb[j] = d[i]; rgb[j + 1] = d[i + 1]; rgb[j + 2] = d[i + 2]; }
+    return { data: rgb, width: c.width, height: c.height };
+  }
+  async function convertSel() {
+    const items = [...S.sel].map(id => S.byId.get(id)).filter(Boolean);
+    const lines = inkLines(items);
+    if (!lines.length) { A.toast('Nella selezione non c’è scrittura a mano'); return; }
+    const c = openModal(`<h2>Scrittura in testo</h2><p id="ocrMsg" class="hint" style="margin:0 0 10px">${htrReady ? 'Riconoscimento in corso…' : 'Preparo il modello (la prima volta lo scarica, poi funziona offline)…'}</p>
+      <textarea id="ocrTxt" rows="4" style="width:100%;font:17px/1.4 var(--font);padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--lib-bg);color:var(--ink);resize:vertical;-webkit-user-select:text;user-select:text" disabled></textarea>
+      <div class="foot"><button class="btn" data-x>Annulla</button><button class="btn" data-add disabled>Aggiungi sotto</button><button class="btn primary" data-rep disabled>Sostituisci i tratti</button></div>`);
+    const msg = c.querySelector('#ocrMsg'), ta = c.querySelector('#ocrTxt');
+    let cancelled = false;
+    c.querySelector('[data-x]').onclick = () => { cancelled = true; closeModal(); };
+    let texts;
+    try {
+      texts = await htr('rec', lines.map(rasterLine), m => {
+        if (m.type === 'progress') msg.textContent = `Scarico il modello: ${pct(m)}. Serve solo la prima volta.`;
+        if (m.type === 'line') msg.textContent = `Riconosco la riga ${m.done} di ${m.total}…`;
+      });
+    } catch (e) { if (!cancelled) { msg.textContent = htrErr(e); } return; }
+    if (cancelled || modal.hidden) return;
+    ta.value = texts.join('\n'); ta.disabled = false; ta.focus();
+    msg.textContent = 'Controlla e correggi il testo, poi conferma.';
+    c.querySelector('[data-add]').disabled = c.querySelector('[data-rep]').disabled = false;
+    const place = replace => {
+      const txt = ta.value.replace(/\s+$/, ''); closeModal();
+      if (!txt) return;
+      const ink = lines.flatMap(l => l.items), bb = G.union(ink.map(i => i.bb));
+      const lh = lines.map(l => l.bb.y1 - l.bb.y0).sort((a, b) => a - b)[Math.floor(lines.length / 2)];
+      const size = Math.max(12, Math.min(160, Math.round(lh * 0.7)));
+      const cnt = {}; ink.forEach(i => cnt[i.color] = (cnt[i.color] || 0) + i.pts.length);
+      const color = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || S.opts.text.color;
+      const m = R.measure(txt, size);
+      const it = A.finish({ id: G.uid(), type: 'text', text: txt, size, color, x: bb.x0, y: replace ? bb.y0 : bb.y1 + size * 0.5, w: m.w, h: m.h, rot: 0, z: A.nextZ() });
+      const ch = [{ id: it.id, a: it }];
+      if (replace) ink.forEach(i => ch.unshift({ id: i.id, a: null }));
+      A.edit(ch);
+      S.sel = new Set([it.id]); onSel(); A.need(5);
+      A.toast(replace ? 'Convertito in testo (Ctrl+Z per annullare)' : 'Testo aggiunto');
+    };
+    c.querySelector('[data-rep]').onclick = () => place(true);
+    c.querySelector('[data-add]').onclick = () => place(false);
+  }
+
   /* ---------- PWA ---------- */
   let installEv = null;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#bInstall').hidden = false; });
@@ -814,6 +928,7 @@
   }
   async function boot() {
     const ok = await Store.init();
+    htrReady = !!(await Store.kvGet('htrReady'));
     const saved = await Store.kvGet('settings');
     if (saved) {
       Object.assign(S.set, saved.set || {});

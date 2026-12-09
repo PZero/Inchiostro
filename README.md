@@ -13,7 +13,9 @@ js/store.js             IndexedDB (docs, items, kv) con ripiego in memoria
 js/render.js            rendering canvas: carta, pattern, pagine, tratti, evidenziatore, testo, immagini
 js/app.js               core: input penna/dita/mouse, palm rejection, strumenti, undo/redo, autosalvataggio
 js/ui.js                interfaccia: strumenti, preferiti, pagine, libreria, import/export, impostazioni, PWA
-vendor/                 jsPDF 2.5.2 e pdf.js 3.11.174 (locali, per l'uso offline)
+js/htr-worker.js        riconoscimento della scrittura a mano in un Web Worker (offline)
+vendor/                 jsPDF 2.5.2, pdf.js 3.11.174, transformers.js 3.8.1 + ONNX Runtime WASM (locali)
+models/                 TrOCR small handwritten quantizzato (Xenova/trocr-small-handwritten, ~68 MB)
 manifest.webmanifest    installabilità, window-controls-overlay, scorciatoia, apertura dei file .note
 sw.js                   service worker offline-first
 icons/                  icone 192/512 e maskable
@@ -52,7 +54,11 @@ successivo avvio.
 ## Limiti noti
 
 - Il PDF esportato è raster (circa 200 dpi), non vettoriale; per il vettoriale usa SVG.
-- Il riconoscimento della scrittura a mano (ricerca nel testo scritto) non è incluso.
+- Scrittura a mano in testo: seleziona col lazo e premi «In testo». Gira interamente sul PC
+  (TrOCR in WebAssembly). Il modello è addestrato su scrittura inglese: con accenti, corsivo
+  molto legato o lettere ambigue (l/I) può sbagliare; il testo si corregge prima di confermare.
+  Il modello si scarica dal sito alla prima conversione (o da Impostazioni › Scarica ora) e
+  resta in una cache separata, che non si svuota con gli aggiornamenti dell'app.
 - Su schermi senza penna, attiva Impostazioni › "Disegna con il dito".
 
 ## Pubblicazione automatica
