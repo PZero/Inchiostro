@@ -94,6 +94,13 @@ const R = (() => {
 
   function drawItem(ctx, it, o) {
     const b = it.bb;
+    if (it.type === 'fill') {
+      let P = paths.get(it);
+      if (!P) { P = G.toPath2D(it); paths.set(it, P); }
+      ctx.fillStyle = adapt(it.color, o.dark);
+      ctx.fill(P, 'evenodd');
+      return;
+    }
     if (it.type === 'stroke') {
       const col = adapt(it.color, o.dark);
       if ((b.x1 - b.x0) * o.z < 1.5 && (b.y1 - b.y0) * o.z < 1.5) {
@@ -140,8 +147,9 @@ const R = (() => {
   // ordine: immagini, evidenziatori (sotto l'inchiostro), poi tratti e testo
   function drawItems(ctx, list, o) {
     for (const it of list) if (it.type === 'image') drawItem(ctx, it, o);
+    for (const it of list) if (it.type === 'fill') drawItem(ctx, it, o);
     for (const it of list) if (it.tool === 'hl') drawItem(ctx, it, o);
-    for (const it of list) if (it.type !== 'image' && it.tool !== 'hl') drawItem(ctx, it, o);
+    for (const it of list) if (it.type !== 'image' && it.type !== 'fill' && it.tool !== 'hl') drawItem(ctx, it, o);
   }
 
   function frameLabel(f, i) { return `${i + 1}  ${f.title || 'Pagina ' + (i + 1)}${f.locked ? '  ·  bloccata' : ''}`; }

@@ -18,7 +18,7 @@ const A = (() => {
     sel: new Set(), selFrame: null, tool: 'pen', act: null, prev: null, labels: [], textEd: null,
     opts: {
       pen: { color: '#1c1d21', size: 4 }, marker: { color: '#2b59c3', size: 9 }, hl: { color: '#ffe14d', size: 20, straight: false },
-      eraser: { mode: 'stroke', size: 18 }, lasso: {}, text: { color: '#1c1d21', size: 24 }, frame: {}
+      eraser: { mode: 'stroke', size: 18 }, lasso: {}, fill: { color: '#7fc8ff', gap: 5 }, text: { color: '#1c1d21', size: 24 }, frame: {}
     },
     favs: [
       { tool: 'pen', color: '#1c1d21', size: 4 }, { tool: 'pen', color: '#2b59c3', size: 4 }, { tool: 'pen', color: '#d03b30', size: 4 },
@@ -515,6 +515,7 @@ const A = (() => {
     if (tool === 'lasso') { startAct(e, { kind: 'lasso', pts: [[wx, wy]] }); return; }
     if (tool === 'text') { startAct(e, { kind: 'text', wx, wy }); return; }
     if (tool === 'frame') { startAct(e, { kind: 'fnew', x0: wx, y0: wy, x1: wx, y1: wy }); return; }
+    if (tool === 'fill') { if (lockedFrameAt(wx, wy)) { A.toast('Questa pagina è bloccata'); return; } bucket(wx, wy); return; }
   }
   function move(e) {
     const a = S.act, [wx, wy] = toW(e.clientX, e.clientY);
@@ -706,6 +707,110 @@ const A = (() => {
       liveSet(a.acc, ni.id, ni);
     }
     return true;
+  }
+
+  /* --- secchiello: riempie l'area chiusa sotto il punto toccato --- */
+  function bucket(wx, wy) {
+    const o = S.opts.fill;
+    const ex = topAt(wx, wy, it => it.type === 'fill');
+    if (ex) { if (ex.color !== o.color) edit([{ id: ex.id, a: { ...ex, color: o.color } }]); return; }
+    const [vx0, vy0] = toW(0, 0), [vx1, vy1] = toW(W, H);
+    const sc = Math.min(S.view.z, 1800 / (vx1 - vx0), 1800 / (vy1 - vy0));
+    const gw = Math.ceil((vx1 - vx0) * sc), gh = Math.ceil((vy1 - vy0) * sc);
+    const gapW = o.gap / S.view.z, gpx = Math.max(1, Math.round(gapW * sc));
+    const cv = document.createElement('canvas'); cv.width = gw; cv.height = gh;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.setTransform(sc, 0, 0, sc, -vx0 * sc, -vy0 * sc);
+    for (const it of query(vx0, vy0, vx1, vy1)) {
+      if (it.type !== 'stroke' || it.tool === 'hl') continue;
+      const t = { ...it, color: '#000000', tool: 'pen', pts: it.pts.map((v, k) => k % 3 === 2 ? v + gapW : v), bb: { x0: it.bb.x0 - gapW, y0: it.bb.y0 - gapW, x1: it.bb.x1 + gapW, y1: it.bb.y1 + gapW } };
+      R.drawItem(ctx, t, { dark: false, z: sc, flat: true });
+    }
+    const px = ctx.getImageData(0, 0, gw, gh).data, N = gw * gh;
+    const wall = new Uint8Array(N);
+    for (let i = 0; i < N; i++) wall[i] = px[i * 4 + 3] > 40 ? 1 : 0;
+    const sx = Math.floor((wx - vx0) * sc), sy = Math.floor((wy - vy0) * sc);
+    if (sx < 0 || sy < 0 || sx >= gw || sy >= gh || wall[sy * gw + sx]) { A.toast('Tocca dentro una forma chiusa'); return; }
+    // flood fill a scansione
+    const m = new Uint8Array(N), st = [sx, sy];
+    let open = false, bx0 = sx, bx1 = sx, by0 = sy, by1 = sy;
+    while (st.length) {
+      const y = st.pop(), x0 = st.pop();
+      let x = x0;
+      while (x >= 0 && !wall[y * gw + x] && !m[y * gw + x]) x--;
+      x++;
+      let up = false, dn = false;
+      for (; x < gw && !wall[y * gw + x] && !m[y * gw + x]; x++) {
+        m[y * gw + x] = 1;
+        if (x === 0 || x === gw - 1 || y === 0 || y === gh - 1) open = true;
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
+        if (y > 0) { const f = !wall[(y - 1) * gw + x] && !m[(y - 1) * gw + x]; if (f && !up) st.push(x, y - 1); up = f; }
+        if (y < gh - 1) { const f = !wall[(y + 1) * gw + x] && !m[(y + 1) * gw + x]; if (f && !dn) st.push(x, y + 1); dn = f; }
+      }
+      if (open) break;
+    }
+    if (open) { A.toast('La forma non è chiusa, oppure esce dallo schermo: chiudila o riduci lo zoom'); return; }
+    // allarga il riempimento fin sotto l'inchiostro (compensa l'ispessimento usato per chiudere i buchi)
+    const k = gpx + 1;
+    bx0 = Math.max(0, bx0 - k); by0 = Math.max(0, by0 - k); bx1 = Math.min(gw - 1, bx1 + k); by1 = Math.min(gh - 1, by1 + k);
+    const tmp = new Uint8Array(N);
+    for (let y = by0; y <= by1; y++) { let run = -1e9; for (let x = bx0; x <= bx1; x++) { if (m[y * gw + x]) run = x; if (x - run <= k) tmp[y * gw + x] = 1; } run = 1e9; for (let x = bx1; x >= bx0; x--) { if (m[y * gw + x]) run = x; if (run - x <= k) tmp[y * gw + x] = 1; } }
+    const g = new Uint8Array(N);
+    for (let x = bx0; x <= bx1; x++) { let run = -1e9; for (let y = by0; y <= by1; y++) { if (tmp[y * gw + x]) run = y; if (y - run <= k) g[y * gw + x] = 1; } run = 1e9; for (let y = by1; y >= by0; y--) { if (tmp[y * gw + x]) run = y; if (run - y <= k) g[y * gw + x] = 1; } }
+    const loops = traceLoops(g, gw, gh, bx0, by0, bx1, by1).map(l => {
+      const q = []; for (let i = 0; i < l.length; i += 2) q.push(vx0 + l[i] / sc, vy0 + l[i + 1] / sc); return q;
+    });
+    if (!loops.length) return;
+    const it = finish({ id: G.uid(), type: 'fill', color: o.color, loops, z: nextZ() });
+    edit([{ id: it.id, a: it }]);
+  }
+  // marching squares: contorni chiusi (esterni e buchi) della maschera, semplificati
+  function traceLoops(g, gw, gh, bx0, by0, bx1, by1) {
+    const v = (x, y) => (x < 0 || y < 0 || x >= gw || y >= gh) ? 0 : g[y * gw + x];
+    const RW = 2 * gw + 8, key = (a, b) => (b + 4) * RW + (a + 4);
+    const segs = [], adj = new Map();
+    const add = (a, b) => { const i = segs.length / 2; segs.push(a, b); for (const p of [a, b]) { const kk = key(p[0], p[1]); const l = adj.get(kk); l ? l.push(i) : adj.set(kk, [i]); } };
+    for (let y = by0 - 1; y <= by1; y++) for (let x = bx0 - 1; x <= bx1; x++) {
+      const c = (v(x, y) << 3) | (v(x + 1, y) << 2) | (v(x + 1, y + 1) << 1) | v(x, y + 1);
+      if (c === 0 || c === 15) continue;
+      const T = [2 * x + 1, 2 * y], Rr = [2 * x + 2, 2 * y + 1], B = [2 * x + 1, 2 * y + 2], L = [2 * x, 2 * y + 1];
+      switch (c) {
+        case 1: case 14: add(L, B); break; case 2: case 13: add(B, Rr); break; case 3: case 12: add(L, Rr); break;
+        case 4: case 11: add(T, Rr); break; case 6: case 9: add(T, B); break; case 7: case 8: add(L, T); break;
+        case 5: add(T, Rr); add(L, B); break; case 10: add(L, T); add(B, Rr); break;
+      }
+    }
+    const used = new Uint8Array(segs.length / 2), loops = [];
+    for (let s0 = 0; s0 < used.length; s0++) {
+      if (used[s0]) continue;
+      used[s0] = 1;
+      const start = segs[s0 * 2]; let cur = segs[s0 * 2 + 1];
+      const pts = [start, cur];
+      for (let guard = 0; guard < 2e6; guard++) {
+        const l = adj.get(key(cur[0], cur[1])) || [];
+        const nx = l.find(i => !used[i]);
+        if (nx === undefined) break;
+        used[nx] = 1;
+        const a = segs[nx * 2], b = segs[nx * 2 + 1];
+        cur = (a[0] === cur[0] && a[1] === cur[1]) ? b : a;
+        if (cur[0] === start[0] && cur[1] === start[1]) break;
+        pts.push(cur);
+      }
+      if (pts.length < 6) continue;
+      const P = simplify(pts.map(p => [p[0] / 2 + 0.5, p[1] / 2 + 0.5]), 0.7);
+      if (P.length >= 3) loops.push(P.flat());
+    }
+    return loops;
+  }
+  function simplify(P, eps) {
+    const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1;
+    const stack = [[0, P.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop(); let md = 0, mi = -1;
+      for (let i = a + 1; i < b; i++) { const d = G.distSeg(P[i][0], P[i][1], P[a][0], P[a][1], P[b][0], P[b][1]); if (d > md) { md = d; mi = i; } }
+      if (md > eps) { keep[mi] = 1; stack.push([a, mi], [mi, b]); }
+    }
+    return P.filter((_, i) => keep[i]);
   }
 
   /* --- lazo e selezione --- */
@@ -905,7 +1010,7 @@ const A = (() => {
       return;
     }
     if (e.key === ' ') { if (!P.space) { P.space = true; stage.style.cursor = 'grab'; } e.preventDefault(); return; }
-    const tools = { 1: 'pen', 2: 'marker', 3: 'hl', 4: 'eraser', 5: 'lasso', 6: 'text', 7: 'frame', p: 'pen', m: 'marker', h: 'hl', e: 'eraser', l: 'lasso', t: 'text', f: 'frame' };
+    const tools = { 1: 'pen', 2: 'marker', 3: 'hl', 4: 'eraser', 5: 'lasso', 6: 'text', 7: 'frame', 8: 'fill', b: 'fill', p: 'pen', m: 'marker', h: 'hl', e: 'eraser', l: 'lasso', t: 'text', f: 'frame' };
     if (tools[k]) { A.setTool(tools[k]); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { if (S.sel.size) deleteSel(); else if (S.selFrame) deleteFrame(S.selFrame, false); }
     else if (e.key === 'Escape') { clearSel(); S.selFrame = null; A.onSel(); need(5); A.closePops(); }

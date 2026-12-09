@@ -12,10 +12,11 @@
   const TOOLS = [
     { id: 'pen', name: 'Penna', key: '1' }, { id: 'marker', name: 'Pennarello calligrafico', key: '2' },
     { id: 'hl', name: 'Evidenziatore', key: '3' }, { id: 'eraser', name: 'Gomma', key: '4' },
-    { id: 'lasso', name: 'Selezione a lazo', key: '5' }, { id: 'text', name: 'Testo', key: '6' }, { id: 'frame', name: 'Cornice / Pagina', key: '7' }
+    { id: 'lasso', name: 'Selezione a lazo', key: '5' }, { id: 'text', name: 'Testo', key: '6' }, { id: 'frame', name: 'Cornice / Pagina', key: '7' }, { id: 'fill', name: 'Secchiello (riempimento)', key: '8' }
   ];
   const INK = ['#1c1d21', '#5f6672', '#2b59c3', '#1b8fb0', '#1f8a4c', '#7b9a1e', '#d03b30', '#e0731c', '#c2187a', '#6b3fb5', '#8a5a3b', '#ffffff'];
   const HLC = ['#ffe14d', '#ffb347', '#ff8fb1', '#b892ff', '#7fc8ff', '#86e39a'];
+  const FILLC = ['#7fc8ff', '#86e39a', '#ffe14d', '#ffb347', '#ff8fb1', '#b892ff', '#d5d9e0', '#2b59c3', '#1f8a4c', '#d03b30', '#1c1d21', '#ffffff'];
   const FRAMEC = [null, '#2f5bea', '#1f8a4c', '#e0731c', '#d03b30', '#6b3fb5'];
   const SIZE = { pen: [1, 24], marker: [2, 40], hl: [6, 60], eraser: [6, 90], text: [10, 120] };
   const PRESETS = [['A4 verticale', 794, 1123], ['A4 orizzontale', 1123, 794], ['Slide 16:9', 1280, 720], ['Quadrato', 1000, 1000]];
@@ -55,7 +56,7 @@
       b.classList.toggle('keep', on);
       if (o && o.color) { dot.hidden = false; dot.style.background = o.color; } else dot.hidden = true;
     });
-    const cur = { pen: 'crosshair', marker: 'crosshair', hl: 'crosshair', eraser: 'none', lasso: 'crosshair', text: 'text', frame: 'crosshair' };
+    const cur = { pen: 'crosshair', marker: 'crosshair', hl: 'crosshair', eraser: 'none', lasso: 'crosshair', text: 'text', frame: 'crosshair', fill: 'cell' };
     $('#stage').style.cursor = cur[S.tool] || '';
     renderFavs(); renderSizes();
   }
@@ -158,6 +159,11 @@
       h += `<h3>Dimensione</h3><div class="range"><input type="range" id="pSize" min="${SIZE.eraser[0]}" max="${SIZE.eraser[1]}" value="${o.size}"><span class="pv" id="pPv"></span></div>`;
     }
     if (t === 'lasso') h += `<p class="hint" style="margin-top:0">Traccia un'area per selezionare; tocca un elemento per selezionarlo da solo. Poi sposta, ruota (maniglia in alto), ridimensiona (angoli) o crea una pagina.</p><div class="btns" style="margin-top:12px"><button class="btn" id="pAll">Seleziona tutto</button><button class="btn" id="pUnlock">Sblocca sfondi</button></div>`;
+    if (t === 'fill') {
+      h += `<h3>Colore di riempimento</h3>${swatches(FILLC, o.color)}`;
+      h += `<h3>Tolleranza ai buchi del contorno</h3>${seg('gap', [['2', 'Piccola'], ['5', 'Media'], ['10', 'Ampia']], String(o.gap))}`;
+      h += `<p class="hint">Tocca dentro una forma chiusa per riempirla; tocca un riempimento esistente per cambiarne il colore. Il colore sta sotto l’inchiostro. Se il contorno ha un piccolo buco, aumenta la tolleranza.</p>`;
+    }
     if (t === 'text') h += `<p class="hint">Tocca il foglio per scrivere; tocca un testo esistente per modificarlo.</p>`;
     if (t === 'frame') h += `<h3>Formati</h3><div class="btns">${PRESETS.map((p, i) => `<button class="btn" data-pre="${i}">${p[0]}</button>`).join('')}</div><p class="hint">Oppure trascina sul foglio per disegnare una cornice libera. Tutto ciò che c'è dentro si sposta con lei.</p>`;
     pop.innerHTML = h; popKind = 'tool';
@@ -168,7 +174,7 @@
     };
     bindSwatches(pop, c => { o.color = c; pv(); onTool(); saveSettings(); });
     const sz = pop.querySelector('#pSize'); if (sz) sz.oninput = () => { o.size = +sz.value; pv(); renderFavs(); renderSizes(); saveSettings(); A.need(4); };
-    bindSeg(pop, (k, v) => { if (k === 'curve') S.set.curve = v; if (k === 'emode') o.mode = v; saveSettings(); });
+    bindSeg(pop, (k, v) => { if (k === 'curve') S.set.curve = v; if (k === 'emode') o.mode = v; if (k === 'gap') o.gap = +v; saveSettings(); });
     const st = pop.querySelector('#pStraight'); if (st) st.onchange = () => { o.straight = st.checked; saveSettings(); };
     pop.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; A.addPreset(p[1], p[2]); closePops(); });
     const pa = pop.querySelector('#pAll'); if (pa) pa.onclick = () => { A.selectAll(); closePops(); };
@@ -439,7 +445,7 @@
       <div class="row"><span>Modello offline<small id="htrState">${htrReady ? 'Pronto: funziona anche senza rete' : 'Circa 90 MB, scaricati una sola volta dal sito dell\u2019app'}</small></span><button class="btn" id="htrGet">${htrReady ? 'Verifica' : 'Scarica ora'}</button></div>
       <p class="hint" style="margin-top:0">Seleziona la scrittura col lazo e premi «In testo». Il riconoscimento avviene sul PC; il modello è addestrato soprattutto sull\u2019inglese, quindi con accenti e corsivo stretto può sbagliare: il testo resta modificabile prima di confermare.</p>
       <h3>Scorciatoie</h3>
-      <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–7</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span></div>
+      <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–8</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice, secchiello</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span></div>
       <p class="hint">${Store.persistent ? 'I dati sono salvati in questo browser (IndexedDB) a ogni tratto.' : 'Il salvataggio locale non è disponibile qui: i fogli restano solo finché la pagina è aperta. Usa Esporta › Backup.'}</p>
       <div class="foot"><button class="btn" data-reset>Ripristina predefiniti</button><button class="btn primary" data-x>Fatto</button></div>`);
     c.querySelectorAll('[data-k]').forEach(el => {
@@ -541,10 +547,11 @@
     const d = exportDoc(o), dark = R.paperKey(d, o.light ? false : A.darkUI()) === 'dark';
     const items = (r.frame ? [...A.membersOf(S.frames.find(f => f.id === scope))].map(i => S.byId.get(i)) : allItems())
       .filter(it => it.bb.x1 >= r.x0 && it.bb.x0 <= r.x1 && it.bb.y1 >= r.y0 && it.bb.y0 <= r.y1).sort((a, b) => a.z - b.z);
-    const ord = [...items.filter(i => i.type === 'image'), ...items.filter(i => i.tool === 'hl'), ...items.filter(i => i.type !== 'image' && i.tool !== 'hl')];
+    const ord = [...items.filter(i => i.type === 'image'), ...items.filter(i => i.type === 'fill'), ...items.filter(i => i.tool === 'hl'), ...items.filter(i => i.type !== 'image' && i.type !== 'fill' && i.tool !== 'hl')];
     const w = r.x1 - r.x0, h = r.y1 - r.y0, f2 = v => Math.round(v * 100) / 100;
     const bg = R[r.frame ? 'PAGE' : 'PAPER'][R.paperKey(d, o.light ? false : A.darkUI())];
     const body = ord.map(it => {
+      if (it.type === 'fill') return `<path d="${G.toSVGPath(it)}" fill="${esc(R.adapt(it.color, dark))}" fill-rule="evenodd"/>`;
       if (it.type === 'stroke') {
         const col = esc(R.adapt(it.color, dark)), dd = G.toSVGPath(it);
         if (it.tool === 'hl') return `<path d="${dd}" fill="none" stroke="${esc(it.color)}" stroke-width="${f2(it.pts[2] * 2)}" stroke-linecap="${it.sq ? 'butt' : 'round'}" stroke-linejoin="round" opacity="${dark ? 0.42 : 0.55}" style="mix-blend-mode:${dark ? 'screen' : 'multiply'}"/>`;

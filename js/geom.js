@@ -35,7 +35,11 @@ const G = (() => {
   }
   function itemBox(it) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    if (it.type === 'stroke') {
+    if (it.type === 'fill') {
+      for (const l of it.loops) for (let i = 0; i < l.length; i += 2) {
+        if (l[i] < x0) x0 = l[i]; if (l[i] > x1) x1 = l[i]; if (l[i + 1] < y0) y0 = l[i + 1]; if (l[i + 1] > y1) y1 = l[i + 1];
+      }
+    } else if (it.type === 'stroke') {
       const p = it.pts;
       for (let i = 0; i < p.length; i += 3) {
         const r = p[i + 2];
@@ -69,6 +73,7 @@ const G = (() => {
   function hitItem(it, x, y, rad) {
     const b = it.bb;
     if (x < b.x0 - rad || x > b.x1 + rad || y < b.y0 - rad || y > b.y1 + rad) return false;
+    if (it.type === 'fill') return inFill(it, x, y);
     if (it.type !== 'stroke') {
       const [u, v] = localPt(it, x, y);
       return Math.abs(u) <= it.w / 2 + rad && Math.abs(v) <= it.h / 2 + rad;
@@ -93,6 +98,17 @@ const G = (() => {
       if (segSeg(p[k], p[k + 1], p[k + 3], p[k + 4], ax, ay, bx, by) <= rad + Math.max(p[k + 2], p[k + 5])) return true;
     }
     return false;
+  }
+  // punto dentro un riempimento (regola pari-dispari su tutti i contorni: i buchi restano vuoti)
+  function inFill(it, x, y) {
+    let c = false;
+    for (const l of it.loops) {
+      for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) {
+        const xi = l[i], yi = l[i + 1], xj = l[j], yj = l[j + 1];
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+      }
+    }
+    return c;
   }
   function inPoly(x, y, poly) {
     let c = false;
@@ -137,6 +153,10 @@ const G = (() => {
      Tratti a spessore variabile: unione di cerchi e quadrilateri tangenti, tutti con lo stesso verso
      (fill nonzero = nessun buco). Tratti a spessore costante: polilinea. */
   function strokeGeom(it, k) {
+    if (it.type === 'fill') {
+      for (const l of it.loops) { k.m(l[0], l[1]); for (let i = 2; i < l.length; i += 2) k.l(l[i], l[i + 1]); k.z(); }
+      return;
+    }
     const p = it.pts, n = p.length / 3;
     if (it.cw || it.tool === 'hl') {
       k.m(p[0], p[1]);
@@ -182,7 +202,9 @@ const G = (() => {
     const c = Math.cos(t.a) * t.s, sn = Math.sin(t.a) * t.s;
     const f = (x, y) => { x -= t.cx; y -= t.cy; return [x * c - y * sn + t.cx + t.dx, x * sn + y * c + t.cy + t.dy]; };
     const o = { ...it };
-    if (it.type === 'stroke') {
+    if (it.type === 'fill') {
+      o.loops = it.loops.map(l => { const q = new Array(l.length); for (let i = 0; i < l.length; i += 2) { const [x, y] = f(l[i], l[i + 1]); q[i] = x; q[i + 1] = y; } return q; });
+    } else if (it.type === 'stroke') {
       const p = it.pts, q = new Array(p.length);
       for (let i = 0; i < p.length; i += 3) {
         const [x, y] = f(p[i], p[i + 1]);
@@ -281,5 +303,5 @@ const G = (() => {
     return null;
   }
 
-  return { uid, clamp, distSeg, corners, itemBox, center, union, hitItem, sweepHit, inPoly, inLasso, interp, toPath2D, toSVGPath, xform, IDT, recognize };
+  return { uid, clamp, inFill, distSeg, corners, itemBox, center, union, hitItem, sweepHit, inPoly, inLasso, interp, toPath2D, toSVGPath, xform, IDT, recognize };
 })();
