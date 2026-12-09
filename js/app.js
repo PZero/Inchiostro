@@ -74,7 +74,11 @@ const A = (() => {
   /* ---------- modifiche e storia ---------- */
   function applyItem(id, obj) {
     const old = S.byId.get(id);
-    if (old) gridDel(old);
+    if (old) { gridDel(old); tcInval(old.bb); }
+    if (obj) {
+      if (!old && obj.z >= S.zc - 1 && (obj.type === 'text' || (obj.type === 'stroke' && obj.tool !== 'hl'))) tcAppend(obj);
+      else tcInval(obj.bb);
+    }
     if (obj) { S.byId.set(id, obj); gridAdd(obj); S.dels.delete(id); S.dirty.add(id); if (obj.z >= S.zc) S.zc = obj.z + 1; }
     else { S.byId.delete(id); S.dirty.delete(id); S.dels.add(id); S.sel.delete(id); }
     S.boundsC = null;
@@ -149,7 +153,7 @@ const A = (() => {
     return { id: G.uid(), title: title || 'Senza titolo', folder: folder || '', tags: [], created: t, updated: t, paper: 'auto', pattern: 'dots', spacing: 32, frames: [], view: null, thumb: null };
   }
   function setDoc(doc, items) {
-    S.doc = doc; S.byId.clear(); S.grid.clear(); S.dirty.clear(); S.dels.clear();
+    tcReset(); S.doc = doc; S.byId.clear(); S.grid.clear(); S.dirty.clear(); S.dels.clear();
     S.zc = 1;
     for (const it of items) { if (!it.bb) finish(it); S.byId.set(it.id, it); gridAdd(it); if (it.z >= S.zc) S.zc = it.z + 1; }
     S.frames = (doc.frames || []).map(f => ({ ...f }));
@@ -252,17 +256,158 @@ const A = (() => {
     need(15);
   }
   function worldT(ctx) { const v = S.view; ctx.setTransform(DPR * v.z, 0, 0, DPR * v.z, DPR * v.x, DPR * v.y); }
+  /* ---------- cache a tessere dell'inchiostro ----------
+     Il contenuto viene disegnato in tessere bitmap da TS×TS pixel fisici, allineate al mondo per un
+     dato livello di zoom. Pan = solo copia delle tessere; una modifica ridisegna solo le tessere
+     che tocca; durante lo zoom si scalano le tessere esistenti e si ridisegna a gesto finito. */
+  const TS = 256, TMAX = 240;
+  let TC = null, TOLD = null, tWork = 0, tcKey = '', lastZ = 0, zT = 0, zTimer = 0, tUse = 0;
+  const tPool = [];
+  function tcLevel(z) { return { z, k: z * DPR, tiles: new Map(), skip: null }; }
+  function tcReset() { if (TC) tcFree(TC); if (TOLD) tcFree(TOLD); TC = TOLD = null; }
+  function tcFree(L) { for (const t of L.tiles.values()) if (t.cv) tPool.push(t.cv); L.tiles.clear(); }
+  function tileRange(L, bb, pad = 0) {
+    const k = L.k / TS;
+    return [Math.floor((bb.x0 - pad) * k), Math.floor((bb.y0 - pad) * k), Math.floor((bb.x1 + pad) * k), Math.floor((bb.y1 + pad) * k)];
+  }
+  function tcInval(bb) {
+    if (!bb) return;
+    if (TOLD) { tcFree(TOLD); TOLD = null; } // il livello di riserva non va più bene
+    for (const L of [TC]) {
+      if (!L) continue;
+      const [i0, j0, i1, j1] = tileRange(L, bb, 2 / L.k);
+      if ((i1 - i0 + 1) * (j1 - j0 + 1) > L.tiles.size) { for (const [key, t] of L.tiles) { const [i, j] = key.split(',').map(Number); if (i >= i0 && i <= i1 && j >= j0 && j <= j1) t.dirty = true; } }
+      else for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const t = L.tiles.get(i + ',' + j); if (t) t.dirty = true; }
+    }
+  }
+  // un elemento nuovo in cima: lo si aggiunge alle tessere già pronte, senza ridisegnarle
+  function tcAppend(it) {
+    const L = TC; if (!L) return;
+    const [i0, j0, i1, j1] = tileRange(L, it.bb, 2 / L.k), pd = paperDark();
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 64) { tcInval(it.bb); return; }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const t = L.tiles.get(i + ',' + j);
+      if (!t || t.dirty) continue;
+      if (!t.cv) t.cv = tCanvas();
+      if (TOLD) { tcFree(TOLD); TOLD = null; }
+      const c = t.cv.getContext('2d');
+      c.setTransform(L.k, 0, 0, L.k, -i * TS, -j * TS);
+      R.drawItem(c, it, { dark: pd, z: L.z });
+    }
+  }
+  function tCanvas() {
+    const c = tPool.pop() || document.createElement('canvas');
+    c.width = TS; c.height = TS; // azzera anche il contenuto
+    return c;
+  }
+  function renderTile(L, i, j, t, list) {
+    t.dirty = false;
+    if (!list.length) { if (t.cv) { tPool.push(t.cv); t.cv = null; } return; }
+    if (t.cv) { const c = t.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, TS, TS); }
+    else t.cv = tCanvas();
+    const c = t.cv.getContext('2d');
+    c.setTransform(L.k, 0, 0, L.k, -i * TS, -j * TS);
+    R.drawItems(c, list, { dark: paperDark(), z: L.z });
+    for (const it of list) tWork += it.pts ? it.pts.length / 3 : 50;
+  }
+  // una sola ricerca nell'indice per tutte le tessere da disegnare, poi ogni elemento va nelle sue
+  function buckets(todo) {
+    const L = TC, bk = new Map(), at = new Map();
+    let i0 = Infinity, j0 = Infinity, i1 = -Infinity, j1 = -Infinity;
+    for (const [i, j, t] of todo) { bk.set(t, []); at.set(i + ',' + j, t); i0 = Math.min(i0, i); j0 = Math.min(j0, j); i1 = Math.max(i1, i); j1 = Math.max(j1, j); }
+    const skip = S.prev && S.prev.ids && S.prev.ids.size ? S.prev.ids : null;
+    for (const it of query(i0 * TS / L.k, j0 * TS / L.k, (i1 + 1) * TS / L.k, (j1 + 1) * TS / L.k)) {
+      if (skip && skip.has(it.id)) continue;
+      let [a0, b0, a1, b1] = tileRange(L, it.bb, 1 / L.k);
+      a0 = Math.max(a0, i0); b0 = Math.max(b0, j0); a1 = Math.min(a1, i1); b1 = Math.min(b1, j1);
+      if ((a1 - a0 + 1) * (b1 - b0 + 1) > todo.length) {
+        for (const [i, j, t] of todo) if (i >= a0 && i <= a1 && j >= b0 && j <= b1) bk.get(t).push(it);
+      } else for (let i = a0; i <= a1; i++) for (let j = b0; j <= b1; j++) { const t = at.get(i + ',' + j); if (t) bk.get(t).push(it); }
+    }
+    return bk;
+  }
+  function visRange(L) {
+    const v = S.view, k = L.k / TS;
+    const [x0, y0] = toW(0, 0), [x1, y1] = toW(W, H);
+    return [Math.floor(x0 * k), Math.floor(y0 * k), Math.floor(x1 * k), Math.floor(y1 * k)];
+  }
+  // disegna un livello (anche di altro zoom, scalato) sul canvas dell'inchiostro
+  function blitLevel(L, clip) {
+    const v = S.view, sc = v.z / L.z, [i0, j0, i1, j1] = visRange(L);
+    const ox = v.x * DPR, oy = v.y * DPR, sz = TS * sc;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const t = L.tiles.get(i + ',' + j);
+      if (!t || !t.cv) continue;
+      const x = i * sz + ox, y = j * sz + oy;
+      if (clip && !clip(x, y, sz)) continue;
+      if (sc === 1) ink.drawImage(t.cv, Math.round(x), Math.round(y));
+      else ink.drawImage(t.cv, x, y, sz, sz);
+    }
+  }
   function drawInk() {
-    const dk = darkUI(), pd = paperDark();
+    const dk = darkUI(), pd = paperDark(), v = S.view, t0 = now();
     ink.setTransform(DPR, 0, 0, DPR, 0, 0);
-    R.drawPaper(ink, S.view, W, H, S.doc, dk, S.frames);
-    worldT(ink);
-    const skip = S.prev && S.prev.ids;
-    let list = visible();
-    if (skip) list = list.filter(it => !skip.has(it.id));
-    R.drawItems(ink, list, { dark: pd, z: S.view.z });
+    R.drawPaper(ink, v, W, H, S.doc, dk, S.frames);
+    ink.setTransform(1, 0, 0, 1, 0, 0);
+    const key = S.doc.id + '|' + pd + '|' + DPR;
+    if (key !== tcKey) { tcReset(); tcKey = key; }
+    if (v.z !== lastZ) { lastZ = v.z; zT = t0; }
+    // selezione in movimento: gli elementi spostati spariscono dalle tessere
+    const skip = S.prev && S.prev.ids && S.prev.ids.size ? S.prev.ids : null;
+    if (TC && TC.skip !== skip) {
+      for (const st of [TC.skip, skip]) if (st) tcInval(G.union([...st].map(id => S.byId.get(id)).filter(Boolean).map(i => i.bb)));
+      if (TOLD) tcFree(TOLD), TOLD = null;
+      TC.skip = skip;
+    }
+    if (!TC || TC.z !== v.z) {
+      const r = TC ? v.z / TC.z : 0;
+      // zoom in corso e scala ancora ragionevole: si mostrano le tessere scalate e si aspetta
+      if (TC && t0 - zT < 140 && r > 0.55 && r < 1.8) {
+        blitLevel(TC);
+        clearTimeout(zTimer); zTimer = setTimeout(() => need(1), 150);
+        return overlay();
+      }
+      if (TOLD) tcFree(TOLD);
+      TOLD = TC; TC = tcLevel(v.z); TC.skip = skip;
+    }
+    // tessere visibili: quelle pronte si copiano, le altre si disegnano entro un budget di tempo
+    const [i0, j0, i1, j1] = visRange(TC), todo = [], use = ++tUse;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const k = i + ',' + j;
+      let t = TC.tiles.get(k);
+      if (!t) { t = { cv: null, dirty: true }; TC.tiles.set(k, t); }
+      t.u = use;
+      if (t.dirty) todo.push([i, j, t]);
+    }
+    const ci = (i0 + i1) / 2, cj = (j0 + j1) / 2;
+    todo.sort((a, b) => Math.hypot(a[0] - ci, a[1] - cj) - Math.hypot(b[0] - ci, b[1] - cj));
+    // budget di tempo per frame: le tessere in attesa mostrano il contenuto precedente (o il
+    // livello di zoom precedente) e si completano nei frame successivi
+    // (il tempo misurato non include la rasterizzazione, che è differita: si conta anche il lavoro)
+    let left = 0; tWork = 0;
+    const bk = todo.length ? buckets(todo) : null;
+    for (const [i, j, t] of todo) { if ((now() - t0 < 10 && tWork < 45000) || t === todo[0][2]) renderTile(TC, i, j, t, bk.get(t)); else left++; }
+    if (left && TOLD) {
+      // dove le nuove tessere non sono pronte si vede il livello precedente scalato
+      const sz = TS, ox = v.x * DPR, oy = v.y * DPR;
+      ink.save(); ink.beginPath();
+      for (const [i, j, t] of todo) if (t.dirty && !t.cv) ink.rect(i * sz + ox, j * sz + oy, sz, sz);
+      ink.clip(); blitLevel(TOLD); ink.restore();
+    }
+    blitLevel(TC);
+    if (left) need(1);
+    else if (TOLD && !todo.length) { tcFree(TOLD); TOLD = null; }
+    // memoria: si eliminano le tessere non visibili usate meno di recente
+    if (TC.tiles.size > TMAX) {
+      const old = [...TC.tiles].filter(([, t]) => t.u !== use).sort((a, b) => a[1].u - b[1].u);
+      for (const [k, t] of old.slice(0, TC.tiles.size - TMAX)) { if (t.cv) tPool.push(t.cv); TC.tiles.delete(k); }
+      tPool.length = Math.min(tPool.length, 16);
+    }
+    overlay();
+  }
+  function overlay() {
     ink.setTransform(DPR, 0, 0, DPR, 0, 0);
-    S.labels = R.drawFrames(ink, S.frames, S.view, { W, H, dark: pd, sel: S.selFrame, accent: ACCENT });
+    S.labels = R.drawFrames(ink, S.frames, S.view, { W, H, dark: paperDark(), sel: S.selFrame, accent: ACCENT });
   }
   function liveStroke(a) {
     let pts;
@@ -712,14 +857,8 @@ const A = (() => {
       if (a.straight && a.tool === 'hl') it.sq = true;
     }
     Object.assign(it, { id: G.uid(), type: 'stroke', color: a.color, z: nextZ() });
-    const pend = needF & 1;
     edit([{ id: it.id, a: finish(it) }]);
-    if (!pend && it.tool !== 'hl' && !S.prev) {
-      // il nuovo tratto sta sopra a tutto: basta aggiungerlo, senza ridisegnare la pagina
-      worldT(ink); R.drawItem(ink, it, { dark: paperDark(), z: S.view.z });
-      needF = (needF & ~1) | 8;
-    }
-    need(6);
+    need(3);
   }
 
   /* --- gomma --- */
@@ -1085,7 +1224,7 @@ const A = (() => {
   addEventListener('resize', resize);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => need(15));
   new MutationObserver(() => need(15)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  R.onImg = () => need(1);
+  R.onImg = () => { tcReset(); need(1); };
   resize();
 
   return {
