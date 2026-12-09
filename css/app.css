@@ -219,3 +219,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
 #tools[data-dock=right] ~ #mini, #tools[data-dock=right] ~ #zoombar { right: 72px }
 @media (max-width: 640px) { #tools[data-dock=right] ~ #mini, #tools[data-dock=right] ~ #zoombar { right: 12px } }
+.sizes { display: flex; flex-direction: column; align-items: center; gap: 2px }
+#tools[data-dock=top] .sizes, #tools[data-dock=bottom] .sizes { flex-direction: row }
+.qs { width: 44px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: var(--ink) }
+.qs:hover { background: var(--hover) }
+.qs.on { background: var(--accent-soft); color: var(--accent) }
+.qs i { display: block; border-radius: 50%; box-shadow: 0 0 0 1px var(--line) }
+.qs.more svg { width: 18px; height: 18px; color: var(--muted) }
+#tools.collapsed .sizes { display: none }
+@media (max-width: 640px) { .sizes { flex-direction: row } }
+#tools > * { flex: none }
+#tools[data-dock=left], #tools[data-dock=right] { top: 68px; transform: none; max-height: calc(100vh - 80px) }
+.qs { height: 34px }
+.fav { height: 34px }

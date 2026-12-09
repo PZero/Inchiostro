@@ -29,6 +29,7 @@
   function buildTools() {
     tools.innerHTML = TOOLS.map(t => `<button class="ib tool" data-tool="${t.id}" title="${t.name} (${t.key})">${ic(t.id === 'hl' ? 'hl' : t.id)}<i class="dot" hidden></i></button>`).join('')
       + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button>`
+      + `<i class="sep"></i><div id="sizes" class="sizes keep"></div>`
       + `<i class="sep"></i><div id="favs" style="display:contents"></div>`
       + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`;
     tools.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => {
@@ -56,7 +57,7 @@
     });
     const cur = { pen: 'crosshair', marker: 'crosshair', hl: 'crosshair', eraser: 'none', lasso: 'crosshair', text: 'text', frame: 'crosshair' };
     $('#stage').style.cursor = cur[S.tool] || '';
-    renderFavs();
+    renderFavs(); renderSizes();
   }
   A.onTool = onTool;
   function applyDock() {
@@ -65,6 +66,23 @@
     $('#mini').hidden = !S.set.mini;
     $('#zMap').classList.toggle('on', !!S.set.mini);
     if (S.set.mini) A.drawMini();
+  }
+
+  /* spessori rapidi: tre misure sempre visibili per lo strumento attivo */
+  const QS = { pen: [2, 4, 8], marker: [6, 10, 18], hl: [12, 20, 34], eraser: [12, 24, 48], text: [16, 24, 40] };
+  function renderSizes() {
+    const box = $('#sizes'); if (!box) return;
+    const q = QS[S.tool], o = S.opts[S.tool];
+    box.hidden = !q;
+    if (!q) return;
+    const col = S.tool === 'eraser' ? 'transparent' : esc(o.color);
+    box.innerHTML = q.map((v, i) => {
+      const d = S.tool === 'text' ? 0 : Math.round(5 + i * 5.5);
+      const inner = S.tool === 'text' ? `<b style="font-size:${11 + i * 4}px">A</b>` : `<i style="width:${d}px;height:${d}px;background:${col};${S.tool === 'eraser' ? 'border:1.5px solid currentColor' : ''}${S.tool === 'hl' ? ';border-radius:3px;opacity:.75' : ''}"></i>`;
+      return `<button class="qs${o.size === v ? ' on' : ''}" data-v="${v}" title="${['Sottile', 'Medio', 'Spesso'][i]} (${v})">${inner}</button>`;
+    }).join('') + `<button class="qs more" title="Altri spessori e colori">${ic('more')}</button>`;
+    box.querySelectorAll('.qs[data-v]').forEach(b => b.onclick = () => { o.size = +b.dataset.v; saveSettings(); renderSizes(); renderFavs(); });
+    box.querySelector('.more').onclick = e => openToolPop(e.currentTarget);
   }
 
   /* preferiti rapidi */
@@ -83,7 +101,7 @@
       b.addEventListener('pointerup', () => clearTimeout(lp));
       b.addEventListener('pointerleave', () => clearTimeout(lp));
       b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(lp); if (!long) saveFav(i); long = true; });
-      b.addEventListener('click', () => { if (long) return; const f = S.favs[i]; S.opts[f.tool].color = f.color; S.opts[f.tool].size = f.size; setTool(f.tool); saveSettings(); });
+      b.addEventListener('click', () => { if (long) return; const f = S.favs[i]; S.opts[f.tool].color = f.color; S.opts[f.tool].size = f.size; setTool(f.tool); renderSizes(); saveSettings(); });
     });
   }
   function saveFav(i) {
@@ -149,7 +167,7 @@
       e.innerHTML = t === 'text' ? `<b style="font-size:${Math.min(28, o.size * 0.7)}px;color:${esc(o.color)}">Aa</b>` : `<i style="width:${s}px;height:${s}px;background:${t === 'eraser' ? 'transparent' : esc(o.color)};${t === 'eraser' ? 'border:1.5px solid var(--muted)' : ''};${t === 'hl' ? 'border-radius:3px;opacity:.7' : ''}"></i>`;
     };
     bindSwatches(pop, c => { o.color = c; pv(); onTool(); saveSettings(); });
-    const sz = pop.querySelector('#pSize'); if (sz) sz.oninput = () => { o.size = +sz.value; pv(); renderFavs(); saveSettings(); A.need(4); };
+    const sz = pop.querySelector('#pSize'); if (sz) sz.oninput = () => { o.size = +sz.value; pv(); renderFavs(); renderSizes(); saveSettings(); A.need(4); };
     bindSeg(pop, (k, v) => { if (k === 'curve') S.set.curve = v; if (k === 'emode') o.mode = v; saveSettings(); });
     const st = pop.querySelector('#pStraight'); if (st) st.onchange = () => { o.straight = st.checked; saveSettings(); };
     pop.querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = PRESETS[+b.dataset.pre]; A.addPreset(p[1], p[2]); closePops(); });
@@ -158,7 +176,7 @@
     pv();
     placePop(anchor);
   }
-  A.bumpSize = d => { const o = S.opts[S.tool]; if (!o || !o.size) return; const [a, b] = SIZE[S.tool]; o.size = Math.max(a, Math.min(b, o.size + d * (o.size < 6 ? 0.5 : 2))); A.toast(`Spessore ${o.size}`); renderFavs(); saveSettings(); };
+  A.bumpSize = d => { const o = S.opts[S.tool]; if (!o || !o.size) return; const [a, b] = SIZE[S.tool]; o.size = Math.max(a, Math.min(b, o.size + d * (o.size < 6 ? 0.5 : 2))); A.toast(`Spessore ${o.size}`); renderFavs(); renderSizes(); saveSettings(); };
   A.onPointerStart = () => { if (!pop.hidden) closePops(); };
 
   /* carta e pattern */
@@ -393,7 +411,7 @@
   }
 
   /* ---------- impostazioni ---------- */
-  async function saveSettings() { await Store.kvSet('settings', { set: S.set, opts: S.opts, favs: S.favs }); }
+  async function saveSettings() { await Store.kvSet('settings', { v: 2, set: S.set, opts: S.opts, favs: S.favs }); }
   function openSettings() {
     const s = S.set;
     const sel = (k, opts) => `<select data-k="${k}">${opts.map(([v, l]) => `<option value="${v}" ${String(s[k]) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -934,6 +952,11 @@
       Object.assign(S.set, saved.set || {});
       for (const k in (saved.opts || {})) Object.assign(S.opts[k] || (S.opts[k] = {}), saved.opts[k]);
       if (Array.isArray(saved.favs) && saved.favs.length === 5) S.favs = saved.favs;
+      if (!saved.v) { // migrazione: tratto predefinito più corposo
+        if (S.opts.pen.size === 3) S.opts.pen.size = 4;
+        if (S.set.minW === 0.3) S.set.minW = 0.45;
+        S.favs.forEach(f => { if (f.tool === 'pen' && f.size === 3) f.size = 4; });
+      }
     }
     buildTools(); applyDock(); onTool();
     let opened = false;

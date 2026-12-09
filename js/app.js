@@ -10,18 +10,18 @@ const A = (() => {
   let W = innerWidth, H = innerHeight, DPR = 1;
 
   const DEF = {
-    curve: 'linear', minW: 0.3, stab: 25, palmMs: 150, oneFinger: 'pan', fingerDraw: false, tapGestures: true,
+    curve: 'linear', minW: 0.45, stab: 25, palmMs: 150, oneFinger: 'pan', fingerDraw: false, tapGestures: true,
     barrel: 'eraser', wheel: 'zoom', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
   };
   const S = {
     doc: null, byId: new Map(), grid: new Map(), frames: [], view: { x: 0, y: 0, z: 1 },
     sel: new Set(), selFrame: null, tool: 'pen', act: null, prev: null, labels: [], textEd: null,
     opts: {
-      pen: { color: '#1c1d21', size: 3 }, marker: { color: '#2b59c3', size: 9 }, hl: { color: '#ffe14d', size: 20, straight: false },
+      pen: { color: '#1c1d21', size: 4 }, marker: { color: '#2b59c3', size: 9 }, hl: { color: '#ffe14d', size: 20, straight: false },
       eraser: { mode: 'stroke', size: 18 }, lasso: {}, text: { color: '#1c1d21', size: 24 }, frame: {}
     },
     favs: [
-      { tool: 'pen', color: '#1c1d21', size: 3 }, { tool: 'pen', color: '#2b59c3', size: 3 }, { tool: 'pen', color: '#d03b30', size: 3 },
+      { tool: 'pen', color: '#1c1d21', size: 4 }, { tool: 'pen', color: '#2b59c3', size: 4 }, { tool: 'pen', color: '#d03b30', size: 4 },
       { tool: 'marker', color: '#1f8a4c', size: 9 }, { tool: 'hl', color: '#ffe14d', size: 20 }
     ],
     undo: [], redo: [], dirty: new Set(), dels: new Set(), zc: 1, clip: null, clipN: 0,
