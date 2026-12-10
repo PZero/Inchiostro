@@ -1,1 +1,5 @@
 srv.log
+
+# file di appunti dell utente e prove locali
+*.note
+*.inkbackup

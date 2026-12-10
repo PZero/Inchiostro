@@ -1,0 +1,13 @@
+# Decisioni – Inchiostro
+
+| Data | Decisione | Motivazione |
+|---|---|---|
+| 09/12/2026 | PWA statica su GitHub Pages (artefatto + pacchetto) | Installabile da Chrome/Edge su Windows, offline, nessun server |
+| 09/12/2026 | Riconoscimento della scrittura offline con TrOCR small quantizzato servito dall'app | Privacy e funzionamento senza rete |
+| 09/12/2026 | Zoom adattivo: il livello a cui si scrive diventa il nuovo 100% | L'utente scriveva al 2% con tratti e pagine innaturali |
+| 09/12/2026 | Cache a tessere dell'inchiostro | Ogni ridisegno ripassava tutti i tratti visibili |
+| 10/12/2026 | Pan e zoom via trasformazione CSS, ridisegno a gesto fermo | Su schermi 2,5x ridipingere 3 canvas a ogni frame costava secondi |
+| 10/12/2026 | Palm rejection: hover della penna valido solo 450 ms dopo l'ultimo evento | Windows non sempre segnala la penna che si allontana: le dita restavano bloccate 2,5 s |
+| 10/12/2026 | Dettatura con Whisper nel browser (turbo con WebGPU, small su CPU) + Web Speech online come ripiego | Qualità vicina a Wispr, offline dopo il primo download |
+| 10/12/2026 | Push-to-talk con Ctrl+Spazio tenuto premuto | Spazio da solo è già il pan; Ctrl+Spazio non è usato da Chrome su Windows |
+| 10/12/2026 | Progetto rinominato Inchiostro anche nella cartella locale | Richiesta dell'utente |
