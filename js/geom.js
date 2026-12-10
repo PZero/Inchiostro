@@ -231,7 +231,7 @@ const G = (() => {
       const [ncx, ncy] = f(it.x + it.w / 2, it.y + it.h / 2);
       o.w = it.w * t.s; o.h = it.h * t.s; o.x = ncx - o.w / 2; o.y = ncy - o.h / 2;
       o.rot = (it.rot || 0) + t.a;
-      if (it.type === 'text') o.size = it.size * t.s;
+      if (it.type === 'text') { o.size = it.size * t.s; if (it.maxW) o.maxW = it.maxW * t.s; } // la larghezza delle righe scala col testo
     }
     o.bb = itemBox(o);
     return o;

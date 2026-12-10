@@ -1,11 +1,12 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v23`, pubblicata)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v24`, pubblicata)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
 
 ## Fatto
+- Testo: maniglie ai lati per cambiare la larghezza delle righe (v24).
 - Strumenti: penna con pressione, pennarello, evidenziatore, gomma (tratto e precisa), lazo, testo, cornici/pagine, secchiello, forme intelligenti, preferiti.
 - Foglio infinito, minimappa, zoom adattivo, carta e pattern, tema scuro.
 - Libreria dei fogli (Ctrl+O) con quaderni, ricerca e anteprime.
@@ -39,4 +40,4 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 ## In pausa
 - Artefatto Claude con la prima versione (non aggiornato).
 
-Ultimo rilascio: v23 (microfono interruttore, dettatura senza pannello), 10 dicembre 2026; CHANGELOG aggiornato. Da verificare sul PC dell'utente: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).
+Ultimo rilascio: v24 (maniglie laterali per la larghezza del testo), 10 dicembre 2026; CHANGELOG aggiornato. Da verificare sul PC dell'utente: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero, v24 con la penna. Il popup «Meeting detected / Start Notetaker» è di un altro programma (rileva il microfono usato da Chrome), non di Inchiostro. Proposta in sospeso: testo incollato da Wispr sempre nel riquadro della dettatura, anche a pannello chiuso. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).

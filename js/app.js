@@ -502,7 +502,7 @@ const A = (() => {
       worldT(live);
       const t = S.prev.t, c = Math.cos(t.a) * t.s, s = Math.sin(t.a) * t.s;
       live.transform(c, s, -s, c, t.cx + t.dx - (c * t.cx - s * t.cy), t.cy + t.dy - (s * t.cx + c * t.cy));
-      const list = [...S.prev.ids].map(id => S.byId.get(id)).filter(Boolean).sort((p, q) => p.z - q.z);
+      const list = S.prev.ghost ? [S.prev.ghost] : [...S.prev.ids].map(id => S.byId.get(id)).filter(Boolean).sort((p, q) => p.z - q.z);
       R.drawItems(live, list, { dark: pd, z: S.view.z * t.s });
     }
     if (a && a.kind === 'draw' && a.pts.length) {
@@ -515,7 +515,7 @@ const A = (() => {
     return G.union(bs);
   }
   function selCornersS() {
-    const b = selBox(); if (!b) return null;
+    const b = S.prev && S.prev.ghost ? S.prev.ghost.bb : selBox(); if (!b) return null;
     const t = S.prev ? S.prev.t : G.IDT, c = Math.cos(t.a) * t.s, s = Math.sin(t.a) * t.s;
     return [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].map(([x, y]) => {
       const dx = x - t.cx, dy = y - t.cy;
@@ -550,6 +550,8 @@ const A = (() => {
         ui.fillStyle = '#fff';
         for (const [x, y] of cs) { ui.beginPath(); ui.rect(x - 6, y - 6, 12, 12); ui.fill(); ui.stroke(); }
         ui.beginPath(); ui.arc(rot[0], rot[1], 7, 0, Math.PI * 2); ui.fill(); ui.stroke();
+        // testo: maniglie ai lati per cambiare la larghezza delle righe
+        if (widthItem()) for (const [x, y] of widthHandlesS(cs)) { ui.beginPath(); ui.roundRect(x - 4, y - 12, 8, 24, 4); ui.fill(); ui.stroke(); }
       }
     }
     const f = S.frames.find(x => x.id === S.selFrame);
@@ -1081,12 +1083,44 @@ const A = (() => {
     A.onSel(); need(5);
   }
   function clearSel() { if (!S.sel.size) return; S.sel.clear(); A.onSel(); need(5); }
+  /* --- larghezza del testo: maniglie ai lati di un testo selezionato da solo (non ruotato);
+     tirandole le righe si ridistribuiscono, la grandezza dei caratteri non cambia --- */
+  function wrapText(src, size, maxW) {
+    const out = [];
+    for (const para of String(src).split('\n')) {
+      let line = '';
+      for (const w of para.split(/[ \t]+/).filter(Boolean)) {
+        const t = line ? line + ' ' + w : w;
+        if (line && R.measure(t, size).w > maxW) { out.push(line); line = w; } else line = t;
+      }
+      out.push(line);
+    }
+    return out.join('\n');
+  }
+  function widthItem() {
+    if (S.sel.size !== 1) return null;
+    const it = S.byId.get([...S.sel][0]);
+    return it && it.type === 'text' && !it.locked && Math.abs(Math.sin(it.rot || 0)) < 1e-3 ? it : null;
+  }
+  function widthHandlesS(cs) { return [[(cs[0][0] + cs[3][0]) / 2, (cs[0][1] + cs[3][1]) / 2], [(cs[1][0] + cs[2][0]) / 2, (cs[1][1] + cs[2][1]) / 2]]; }
+  function reflowText(it, maxW, right) {
+    // testo dettato: si riparte dal testo originale; testo scritto a mano: i ritorni a capo restano paragrafi
+    const flat = s => String(s).replace(/\s+/g, ' ').trim();
+    const src = it.raw && flat(it.raw) === flat(it.text) ? it.raw : it.text;
+    const text = wrapText(src, it.size, maxW), m = R.measure(text, it.size);
+    const x = right === undefined ? it.x : right - m.w;
+    return finish({ ...it, text, raw: src, maxW, w: m.w, h: m.h, x });
+  }
   function hitSel(sx, sy) {
     if (!S.sel.size) return null;
     const cs = selCornersS(); if (!cs) return null;
     const rot = rotHandle(cs);
     if (Math.hypot(sx - rot[0], sy - rot[1]) < 18) return { h: 'rot' };
     for (let i = 0; i < 4; i++) if (Math.hypot(sx - cs[i][0], sy - cs[i][1]) < 16) return { h: 'scale', i };
+    if (widthItem()) {
+      const wh = widthHandlesS(cs);
+      for (let i = 0; i < 2; i++) if (Math.abs(sx - wh[i][0]) < 14 && Math.abs(sy - wh[i][1]) < 22) return { h: 'width', i };
+    }
     const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
     if (sx > Math.min(...xs) - 8 && sx < Math.max(...xs) + 8 && sy > Math.min(...ys) - 8 && sy < Math.max(...ys) + 8) return { h: 'move' };
     return null;
@@ -1100,6 +1134,14 @@ const A = (() => {
   function selMove(a, wx, wy, shift) {
     const b = a.bb;
     let t;
+    if (a.h === 'width') {
+      const it = S.byId.get([...S.sel][0]); if (!it) return;
+      const minW = it.size * 3, right = it.x + it.w;
+      const maxW = Math.max(minW, a.i === 1 ? wx - it.x : right - wx);
+      if (!a.ghost || Math.abs(a.ghost.maxW - maxW) > 0.5 / S.view.z) a.ghost = reflowText(it, maxW, a.i === 0 ? right : undefined);
+      S.prev.ghost = a.ghost; need(6);
+      return;
+    }
     if (a.h === 'move') t = { ...G.IDT, dx: wx - a.sw[0], dy: wy - a.sw[1] };
     else if (a.h === 'scale') {
       const cs = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]], an = cs[(a.i + 2) % 4], c0 = cs[a.i];
@@ -1118,7 +1160,8 @@ const A = (() => {
   function endSel(a) {
     const t = a.t, idt = Math.abs(t.dx) + Math.abs(t.dy) < 0.5 / S.view.z && Math.abs(t.s - 1) < 1e-3 && Math.abs(t.a) < 1e-3;
     S.prev = null;
-    if (!idt) edit([...S.sel].map(id => ({ id, a: G.xform(S.byId.get(id), t) })));
+    if (a.h === 'width') { if (a.ghost) edit([{ id: a.ghost.id, a: a.ghost }]); }
+    else if (!idt) edit([...S.sel].map(id => ({ id, a: G.xform(S.byId.get(id), t) })));
     A.onSel(); need(7);
   }
   const selItems = () => [...S.sel].map(id => S.byId.get(id)).filter(Boolean);
