@@ -1,11 +1,11 @@
 /* Service Worker: offline-first. Aggiorna VERSION a ogni rilascio.
    Il modello di riconoscimento (models/) e il runtime WASM (vendor/transformers/) non sono
    precaricati: vengono messi in cache al primo uso (o con Impostazioni > Scarica ora). */
-const VERSION = 'inchiostro-v9';
+const VERSION = 'inchiostro-v10';
 const MODELS = 'inchiostro-models'; // cache persistente: non si svuota agli aggiornamenti
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js',
+  'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js', 'js/dictate.js', 'js/stt-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'
 ];

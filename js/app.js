@@ -11,7 +11,7 @@ const A = (() => {
 
   const DEF = {
     curve: 'linear', minW: 0.45, stab: 25, palmMs: 150, oneFinger: 'pan', fingerDraw: false, tapGestures: true,
-    barrel: 'eraser', wheel: 'zoom', adaptive: true, shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
+    barrel: 'eraser', wheel: 'zoom', adaptive: true, dictEngine: 'auto', dictModel: 'auto', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
   };
   const S = {
     doc: null, byId: new Map(), grid: new Map(), frames: [], view: { x: 0, y: 0, z: 1 },
@@ -136,7 +136,7 @@ const A = (() => {
   function viewChanged() { clearTimeout(viewT); viewT = setTimeout(() => { if (S.doc) Store.putDoc(docRecord()).catch(() => {}); }, 1200); }
   async function flush() {
     if (!S.doc) return;
-    if (S.thumbDirty) { try { S.doc.thumb = makeThumb(); } catch (e) { } S.thumbDirty = false; }
+    if (S.thumbDirty || (S.doc.thumb === undefined || S.doc.thumb === null) && S.byId.size) { try { S.doc.thumb = makeThumb(); } catch (e) { } S.thumbDirty = false; }
     await saveNow();
   }
   function makeThumb() {

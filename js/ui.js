@@ -29,7 +29,7 @@
   const tools = $('#tools');
   function buildTools() {
     tools.innerHTML = TOOLS.map(t => `<button class="ib tool" data-tool="${t.id}" title="${t.name} (${t.key})">${ic(t.id === 'hl' ? 'hl' : t.id)}<i class="dot" hidden></i></button>`).join('')
-      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button>`
+      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: racconta gli appunti a voce (tieni premuto Ctrl+Spazio)">${ic('mic')}</button>`
       + `<i class="sep"></i><div id="sizes" class="sizes keep"></div>`
       + `<i class="sep"></i><div id="favs" style="display:contents"></div>`
       + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`;
@@ -38,6 +38,7 @@
       if (S.tool === t && !tools.classList.contains('collapsed')) togglePop('tool', b); else { setTool(t); if (t === 'frame') openToolPop(b); }
     }));
     $('#bImg').onclick = () => $('#fImg').click();
+    $('#bDict').onclick = () => window.D && D.toggle();
     $('#bCollapse').onclick = () => { S.set.collapsed = !S.set.collapsed; saveSettings(); applyDock(); };
     renderFavs();
   }
@@ -446,8 +447,12 @@
       <h3>Scrittura a mano in testo</h3>
       <div class="row"><span>Modello offline<small id="htrState">${htrReady ? 'Pronto: funziona anche senza rete' : 'Circa 90 MB, scaricati una sola volta dal sito dell\u2019app'}</small></span><button class="btn" id="htrGet">${htrReady ? 'Verifica' : 'Scarica ora'}</button></div>
       <p class="hint" style="margin-top:0">Seleziona la scrittura col lazo e premi «In testo». Il riconoscimento avviene sul PC; il modello è addestrato soprattutto sull\u2019inglese, quindi con accenti e corsivo stretto può sbagliare: il testo resta modificabile prima di confermare.</p>
+      <h3>Dettatura</h3>
+      <div class="row"><span>Motore<small>Whisper lavora sul PC e mette la punteggiatura; il riconoscimento di Chrome/Edge mostra il testo mentre parli ma richiede la rete</small></span>${sel('dictEngine', [['auto', 'Automatico'], ['whisper', 'Whisper (offline)'], ['web', 'Chrome/Edge (online)']])}</div>
+      <div class="row"><span>Modello Whisper<small>Turbo: qualità massima, serve una scheda grafica con WebGPU (~560 MB). Small: va ovunque (~250 MB)</small></span>${sel('dictModel', [['auto', 'Automatico'], ['turbo', 'Large v3 Turbo'], ['small', 'Small']])}</div>
+      <div class="row"><span>Modello vocale offline<small id="dictState">${window.D && D.ready ? 'Pronto: funziona anche senza rete' : 'Si scarica una volta sola da Hugging Face'}</small></span><button class="btn" id="dictGet">${window.D && D.ready ? 'Verifica' : 'Scarica ora'}</button></div>
       <h3>Scorciatoie</h3>
-      <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–8</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice, secchiello</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span></div>
+      <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–8</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice, secchiello</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span><kbd>Ctrl+Spazio (tieni premuto)</kbd><span>Dettatura: parla mentre tieni premuto</span></div>
       <p class="hint">${Store.persistent ? 'I dati sono salvati in questo browser (IndexedDB) a ogni tratto.' : 'Il salvataggio locale non è disponibile qui: i fogli restano solo finché la pagina è aperta. Usa Esporta › Backup.'}</p>
       <div class="foot"><button class="btn" data-reset>Ripristina predefiniti</button><button class="btn primary" data-x>Fatto</button></div>`);
     c.querySelectorAll('[data-k]').forEach(el => {
@@ -460,6 +465,10 @@
       };
       el.addEventListener(el.type === 'range' ? 'input' : 'change', upd);
     });
+    c.querySelector('#dictGet').onclick = () => {
+      const st = c.querySelector('#dictState'); st.textContent = 'Scarico… (avanzamento nel pannello Dettatura)';
+      D.open(); D.preload();
+    };
     c.querySelector('#htrGet').onclick = async () => {
       const st = c.querySelector('#htrState'), bt = c.querySelector('#htrGet');
       bt.disabled = true;

@@ -233,3 +233,20 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .qs { height: 34px }
 .fav { height: 34px }
 #toast { background: light-dark(#1c1d21, #eceef1); color: light-dark(#fff, #1c1d21) }
+
+/* dettatura */
+#dict { position: fixed; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(620px, calc(100vw - 24px)); display: flex; flex-direction: column; padding: 8px 10px 10px }
+#dict .dh { display: flex; align-items: center; gap: 8px; padding: 0 0 4px 4px }
+#dict .dEng { font-size: 12px; color: var(--muted) }
+#dict .dtext { min-height: 64px; max-height: 30vh; overflow: auto; padding: 8px 10px; border-radius: 10px; background: var(--panel-solid); border: 1px solid var(--line); font-size: 16px; line-height: 1.45; white-space: pre-wrap }
+#dict .dtext .int, #dict .dtext .ph { color: var(--muted) }
+#dict .df { display: flex; align-items: center; gap: 12px; padding-top: 10px }
+#dict .dmic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; flex: none; transition: transform .15s }
+#dict .dmic svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8 }
+#dict .dmic.on { background: #d03b30; animation: dpulse 1.2s infinite }
+@keyframes dpulse { 50% { transform: scale(1.08) } }
+#dict .dstat { display: flex; flex-direction: column; flex: 1; font-weight: 600; font-size: 14px }
+#dict .dstat small { font-weight: 400; color: var(--muted); font-size: 12px }
+#dict kbd { font: 600 11px var(--font); background: var(--hover); border-radius: 5px; padding: 1px 5px }
+#dict .dmeter { width: 70px; height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden }
+#dict .dmeter i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .08s }

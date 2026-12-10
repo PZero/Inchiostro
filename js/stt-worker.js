@@ -1,0 +1,60 @@
+/* Dettatura offline: Whisper in un Web Worker (modulo).
+   Il modello si scarica una volta da Hugging Face e resta nella cache del browser
+   (Cache API "transformers-cache"): dopo funziona anche senza rete.
+   - "turbo": whisper-large-v3-turbo quantizzato, qualità massima, richiede WebGPU (~560 MB)
+   - "small": whisper-small quantizzato, funziona ovunque anche solo su CPU (~250 MB) */
+import { env, pipeline } from '../vendor/transformers/transformers.min.js';
+
+const base = new URL('../', import.meta.url).href;
+env.allowRemoteModels = true;
+env.allowLocalModels = false;
+env.useBrowserCache = true;
+env.backends.onnx.wasm.wasmPaths = base + 'vendor/transformers/';
+env.backends.onnx.wasm.numThreads = 1;
+
+const MODELS = {
+  turbo: { id: 'onnx-community/whisper-large-v3-turbo', webgpu: { encoder_model: 'q4f16', decoder_model_merged: 'q4f16' } },
+  small: { id: 'onnx-community/whisper-small', webgpu: { encoder_model: 'fp16', decoder_model_merged: 'q4' }, wasm: { encoder_model: 'q8', decoder_model_merged: 'q8' } }
+};
+let pipe = null, cur = '';
+const files = {};
+
+async function hasGPU() {
+  try { const a = navigator.gpu && await navigator.gpu.requestAdapter(); return a ? a : null; } catch (e) { return null; }
+}
+
+async function load(model) {
+  if (pipe && cur === model) return pipe;
+  pipe = null; cur = model;
+  const ad = await hasGPU();
+  let key = model === 'auto' ? (ad && ad.features.has('shader-f16') ? 'turbo' : 'small') : model;
+  if (key === 'turbo' && !(ad && ad.features.has('shader-f16'))) key = 'small';
+  const m = MODELS[key], device = ad && m.webgpu ? 'webgpu' : 'wasm';
+  postMessage({ type: 'info', model: key, device });
+  pipe = pipeline('automatic-speech-recognition', m.id, {
+    dtype: m[device], device,
+    progress_callback: p => {
+      if (p.status !== 'progress' || !p.total) return;
+      files[p.file] = [p.loaded, p.total];
+      let l = 0, t = 0;
+      for (const k in files) { l += files[k][0]; t += files[k][1]; }
+      postMessage({ type: 'progress', loaded: l, total: t });
+    }
+  }).catch(e => { pipe = null; cur = ''; throw e; });
+  return pipe;
+}
+
+onmessage = async e => {
+  const { id, kind, audio, model, lang } = e.data;
+  try {
+    const p = await load(model || 'auto');
+    if (kind === 'load') { postMessage({ id, type: 'done', text: '' }); return; }
+    const r = await p(audio, {
+      language: lang || 'italian', task: 'transcribe',
+      chunk_length_s: 30, stride_length_s: 5
+    });
+    postMessage({ id, type: 'done', text: ((r && r.text) || '').trim() });
+  } catch (err) {
+    postMessage({ id, type: 'error', message: String((err && err.message) || err) });
+  }
+};
