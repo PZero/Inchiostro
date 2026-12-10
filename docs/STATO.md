@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v16`)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v17`)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -19,6 +19,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - **v14**: barra compatta (pulsanti 38 px) che si trascina e si lancia con la penna, con inerzia e «tac» audio (Web Audio, disattivabile).
 - **v15**: barra corta (max 420 px verticale, 560 px orizzontale) con sfumature sui bordi dove ci sono strumenti nascosti: nella v14 la barra compatta entrava tutta nello schermo e non c'era niente da scorrere.
 - **v16**: dettatura con Ctrl+Shift tenuti (parte dopo 180 ms se non arriva un altro tasto); riquadro tratteggiato dove si trova la penna, trascinabile, che accoglie tutta la dettatura finché non si chiede un nuovo blocco.
+- **v17**: un solo riquadro di dettatura per nota (`S.doc.dictId`, salvato con la nota). Prima chiudere il pannello (anche col microfono della barra, che apre e chiude) faceva dimenticare il riquadro.
 
 ## Banco di prova sul PC dell'utente
 - Schermo 1920×1080 al 125%, GPU AMD Radeon integrata; app installata da Chrome.
@@ -26,7 +27,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - Misura: Playwright con `channel: 'chrome'`, copia della cartella IndexedDB di `pzero.github.io` in un profilo di prova (fuori dal repository), file locali serviti con `ctx.route`; cancellare la cartella `Service Worker` del profilo di prova, altrimenti risponde la cache.
 
 ## In corso
-- Verifica dell'utente sulla v16: dettatura con Ctrl+Shift e riquadro (microfono vero non provato); zoom spinto sugli appunti piccoli, barra che scorre con la penna (sensazione e volume del «tac»); con penna e dita anche pan, zoom, scrittura, gomma, lazo (usano la stessa ricerca, attesi anch'essi più veloci, ma non misurati).
+- Verifica dell'utente sulla v17: dettatura con Ctrl+Shift e riquadro (microfono vero non provato); zoom spinto sugli appunti piccoli, barra che scorre con la penna (sensazione e volume del «tac»); con penna e dita anche pan, zoom, scrittura, gomma, lazo (usano la stessa ricerca, attesi anch'essi più veloci, ma non misurati).
 - Verifica della dettatura con voce reale.
 
 ## Prossimi passi

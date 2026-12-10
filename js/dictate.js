@@ -15,29 +15,27 @@ const D = (() => {
   const el = document.createElement('div');
   el.id = 'dict'; el.className = 'panel'; el.hidden = true;
   el.innerHTML = `<div class="dh"><b>Dettatura</b><span id="dEng" class="dEng"></span><span style="flex:1"></span>
-      <button class="ib" id="dNew" title="Nuovo blocco di testo"><svg><use href="#i-text"/></svg></button>
       <button class="ib" id="dClose" title="Chiudi (il testo resta nella nota)"><svg><use href="#i-x"/></svg></button></div>
     <div id="dText" class="dtext" aria-live="polite"></div>
     <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto"><svg><use href="#i-mic"/></svg></button>
-      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> mentre parli, oppure tocca il microfono. Trascina il riquadro tratteggiato dove vuoi</small></div>
+      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
       <div id="dMeter" class="dmeter"><i></i></div></div>`;
   document.body.appendChild(el);
   const tEl = $('#dText'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
 
-  let block = null;          // oggetto di testo in cui finisce la dettatura corrente
+  let pend = null;           // riquadro non ancora riempito: { doc, x, y } in coordinate del foglio
   let interim = '';          // testo provvisorio (non ancora definitivo)
   let listening = false, ptt = false, engine = null, pending = 0;
 
   function open() { el.hidden = false; showEngine(); render(); }
-  function close() { stop(); el.hidden = true; block = null; interim = ''; placeBox(); }
+  function close() { stop(); el.hidden = true; interim = ''; placeBox(); } // il riquadro resta quello della nota
   function toggle() { el.hidden ? open() : close(); }
   $('#dClose').onclick = close;
-  $('#dNew').onclick = () => { block = null; interim = ''; ensureBlock(); render(); A.toast('Nuovo blocco: trascina il riquadro dove vuoi'); };
   micEl.onclick = () => listening ? stop() : start();
 
   function setStat(s) { stEl.textContent = s; }
   function render() {
-    const txt = block ? (S.byId.get(block.id) ? block.raw : '') : '';
+    const it = cur(), txt = it ? it.text.replace(/\s*\n\s*/g, ' ') : '';
     tEl.innerHTML = (txt ? esc(txt) : (interim || pending ? '' : '<span class="ph">Il testo che detti comparirà qui e nella nota.</span>'))
       + (interim ? ` <span class="int">${esc(interim)}</span>` : '')
       + (pending ? ` <span class="int">…</span>` : '');
@@ -68,8 +66,9 @@ const D = (() => {
   }
   /* ---------- riquadro della dettatura ----------
      Nasce dove si trova la penna (o il mouse) quando parte la dettatura, mostrato come cornice
-     tratteggiata sopra la nota. Si trascina con penna, dito o mouse; tutto il testo dettato finisce
-     lì dentro finché non si chiede un nuovo blocco o si chiude il pannello. */
+     tratteggiata sopra la nota. Si trascina con penna, dito o mouse. Ogni nota ha un solo riquadro di
+     dettatura (S.doc.dictId, salvato con la nota): tutto il testo dettato si aggiunge lì, anche dopo
+     aver chiuso il pannello o riaperto l'app. Se quel testo viene cancellato, ne nasce uno nuovo. */
   const stage = document.getElementById('stage');
   let hoverAt = null;
   stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') hoverAt = [e.clientX, e.clientY]; }, { passive: true });
@@ -78,21 +77,22 @@ const D = (() => {
   box.id = 'dbox'; box.hidden = true;
   box.innerHTML = '<span class="dgrip">✥ Dettatura · trascina</span><span class="dph">Parla…</span>';
   document.body.appendChild(box);
-  const live = () => block && S.byId.get(block.id);
-  function ensureBlock() {
-    if (block && (live() || !block.raw)) return block;
-    const z = S.view.z, [W, H] = A.viewSize(), size = S.opts.text.size / z, maxW = 560 / z;
+  const cur = () => { const id = S.doc && S.doc.dictId; return (id && S.byId.get(id)) || null; };
+  const spot = () => cur() || (pend && S.doc && pend.doc === S.doc.id ? pend : null);
+  function ensureSpot() {
+    if (spot()) return;
+    const [W, H] = A.viewSize();
     const [sx, sy] = hoverAt && hoverAt[0] > 70 && hoverAt[1] > 60 ? hoverAt : [Math.max(80, W / 2 - 280), H * 0.22];
     const [x, y] = A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
-    block = { id: G.uid(), x, y, size, maxW, raw: '', color: S.opts.text.color };
-    return block;
+    pend = { doc: S.doc.id, x, y };
   }
   let dragging = null;
   function placeBox() {
-    if (el.hidden || !block) { box.hidden = true; return; }
-    const it = live(), z = S.view.z;
-    const x = it ? it.x : block.x, y = it ? it.y : block.y;
-    const w = Math.max(160, (it ? it.w : 0) * z), h = Math.max(34, (it ? it.h : block.size * 1.3) * z);
+    const sp = spot();
+    if (el.hidden || !sp) { box.hidden = true; return; }
+    const it = cur(), z = S.view.z;
+    const w = Math.max(160, (it ? it.w * z : 0)), h = Math.max(34, it ? it.h * z : S.opts.text.size * 1.3);
+    const x = sp.x, y = sp.y;
     const [sx, sy] = A.toS(x, y);
     box.hidden = false;
     box.classList.toggle('empty', !it);
@@ -118,9 +118,9 @@ const D = (() => {
     const z = S.view.z, mx = dragging.dx / z, my = dragging.dy / z;
     dragging = null; box.classList.remove('drag');
     if (mx || my) {
-      const it = live();
+      const it = cur();
       if (it) { const n = A.finish({ ...it, x: it.x + mx, y: it.y + my }); A.edit([{ id: n.id, a: n }]); }
-      else if (block) { block.x += mx; block.y += my; }
+      else if (pend) { pend.x += mx; pend.y += my; }
     }
     placeBox();
   };
@@ -131,15 +131,24 @@ const D = (() => {
 
   function addPhrase(p) {
     p = tidy(p);
-    if (!p) return;
-    ensureBlock();
-    block.raw = block.raw ? block.raw + ' ' + p : p;
-    const text = wrap(block.raw, block.size, block.maxW), m = R.measure(text, block.size);
-    const old = S.byId.get(block.id);
-    const it = A.finish({ id: block.id, type: 'text', text, size: block.size, color: block.color, x: old ? old.x : block.x, y: old ? old.y : block.y, w: m.w, h: m.h, rot: old ? old.rot : 0, z: old ? old.z : A.nextZ() });
-    A.edit([{ id: it.id, a: it }]);
+    if (!p || !S.doc) return;
+    let it = cur();
+    if (!it) {
+      ensureSpot();
+      const z = S.view.z;
+      it = { id: G.uid(), type: 'text', text: '', raw: '', size: S.opts.text.size / z, maxW: 560 / z, color: S.opts.text.color, x: pend.x, y: pend.y, rot: 0, z: A.nextZ() };
+      S.doc.dictId = it.id; pend = null;
+    }
+    const maxW = it.maxW || it.size * 23;
+    // se il testo è stato modificato a mano si riparte da quello, altrimenti dal testo dettato
+    const raw = it.raw && wrap(it.raw, it.size, maxW) === it.text ? it.raw : String(it.text || '').replace(/\s*\n\s*/g, ' ').trim();
+    const nraw = raw ? raw + ' ' + p : p;
+    const text = wrap(nraw, it.size, maxW), m = R.measure(text, it.size);
+    const n = A.finish({ ...it, text, raw: nraw, maxW, w: m.w, h: m.h });
+    A.edit([{ id: n.id, a: n }]);
     render(); placeBox();
   }
+
 
   /* ---------- motore: riconoscimento vocale del browser (online, in tempo reale) ---------- */
   function webEngine() {
@@ -280,7 +289,7 @@ const D = (() => {
   async function start() {
     if (listening) return;
     if (el.hidden) open();
-    ensureBlock();
+    ensureSpot();
     listening = true; render(); setStat('Ascolto…');
     try { engine = pickEngine(); showEngine(); await engine.start(); }
     catch (e) {

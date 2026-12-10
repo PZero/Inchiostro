@@ -16,4 +16,5 @@
 | 10/12/2026 | Versione unica in `js/version.js`, letta da service worker e pagina; installazione con `cache: 'reload'` | L'etichetta mostra il codice che gira davvero; la cache HTTP aveva messo file vecchi in una cache nuova |
 | 10/12/2026 | Scorrimento della barra gestito in JS (touch-action: none, soglia 8 px, attrito 0,9965/ms) | La penna non fa scorrere nativamente; serve lo stesso gesto per penna, dito e mouse, con inerzia e suono |
 | 10/12/2026 | Dettatura con Ctrl+Shift tenuti invece di Ctrl+Spazio; riquadro unico trascinabile nato dove si trova la penna | Richiesta dell'utente: decidere dove va il testo e continuare a dettare nello stesso oggetto |
+| 10/12/2026 | Un solo riquadro di dettatura per nota, riferito da `dictId` nel record della nota | L'utente vuole che ogni Ctrl+Shift aggiunga testo sempre nello stesso riquadro, anche dopo chiusure e riaperture |
 | 10/12/2026 | Misure di prestazioni sul PC dell'utente con una copia dei dati reali dell'app installata | Il banco di prova in cloud non aveva la scala adattiva e non mostrava il problema |
