@@ -452,7 +452,12 @@
         const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
       } catch (e) { ac = null; }
     }
+    // sfumature ai bordi dove ci sono strumenti nascosti
+    const edges = () => { const p = pos(), r = room(); tools.classList.toggle('more-start', p > 2); tools.classList.toggle('more-end', p < r - 2); };
+    new ResizeObserver(edges).observe(tools);
+    new MutationObserver(edges).observe(tools, { attributes: true, attributeFilter: ['data-dock'], childList: true });
     tools.addEventListener('scroll', () => {
+      edges();
       const s = Math.floor(pos() / STEP);
       if (lastStep !== null && s !== lastStep && (drag || raf || performance.now() < wheelUntil)) tac(Math.abs(v));
       lastStep = s;
@@ -498,7 +503,7 @@
       if (drag.moved) {
         noClick = performance.now() + 400;
         const [t0, p0] = drag.pts[0];
-        v = e.timeStamp - t0 > 0 && e.timeStamp - drag.pts[drag.pts.length - 1][0] < 60 ? -(at(e) - p0) / (e.timeStamp - t0) : 0;
+        v = e.timeStamp - t0 > 0 && e.timeStamp - drag.pts[drag.pts.length - 1][0] < 100 ? -(at(e) - p0) / (e.timeStamp - t0) : 0;
         v = Math.max(-6, Math.min(6, v));
         if (e.type === 'pointerup' && Math.abs(v) > 0.15) fling(); else v = 0;
       }

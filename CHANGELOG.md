@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: barra degli strumenti corta (al massimo 420 px, 560 px se orizzontale) con sfumature dove ci sono strumenti nascosti; lancio più tollerante (v15)
 - app: barra degli strumenti più compatta; si trascina e si lancia con penna, dito o mouse, con inerzia e un «tac» per ogni strumento che scorre (disattivabile nelle impostazioni) (v14)
 - app: versione in uso mostrata in fondo alla barra; il service worker scarica i file saltando la cache del browser (prima una versione nuova poteva restare con i file della precedente), versione in `js/version.js` (v13)
 - app: zoom massimo mai sotto 100× la scala base, per rileggere appunti scritti a una scala adattiva più fine (v12)
