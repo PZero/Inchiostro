@@ -336,6 +336,9 @@ const D = (() => {
   }, true);
   addEventListener('blur', () => { disarm(); if (ptt) { ptt = false; stop(); } });
 
+  // Programmi di dettatura esterni (es. Wispr Flow) scrivono incollando il testo: con il pannello
+  // aperto il testo incollato finisce nel riquadro della dettatura e non in un testo nuovo.
+  A.pasteText = txt => { if (el.hidden) return false; addPhrase(txt); return true; };
   Store.kvGet('dictReady').then(v => { if (v) wReady = true; }).catch(() => { });
   return { open, close, toggle, start, stop, preload, get ready() { return wReady; }, get info() { return wInfo; }, _add: addPhrase, _transcribe: transcribe };
 })();

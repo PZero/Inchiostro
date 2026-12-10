@@ -1271,6 +1271,7 @@ const A = (() => {
     const txt = cd.getData('text/plain');
     e.preventDefault();
     if (S.clip && (!txt || txt === CLIP_MARK)) pasteInternal();
+    else if (txt && A.pasteText(txt)) return; // pannello della dettatura aperto: va nel suo riquadro
     else if (txt) { const [x, y] = toW(W / 2 - 100, H / 2 - 20); A.addText(txt, x, y); }
   });
 
@@ -1287,7 +1288,7 @@ const A = (() => {
     selBox, selCornersS, clearSel, deleteSel, duplicateSel, copySel, cutSel, pasteInternal, recolorSel, lockSel, unlockAll, zOrderSel, selectAll, insertItems,
     frameFromSel, addFrame, addPreset, deleteFrame, goToFrame, membersOf, darkUI, paperDark, query, frameCornersS, drawMini, abort,
     // hook impostati da ui.js
-    onState() { }, onSave() { }, onDoc() { }, onView() { }, onSel() { }, onTool() { }, onPointerStart() { }, toast() { },
+    onState() { }, onSave() { }, onDoc() { }, onView() { }, onSel() { }, onTool() { }, onPointerStart() { }, toast() { }, pasteText() { return false; },
     modalOpen: () => false, closeModal() { }, closePops() { }, setTool() { }, bumpSize() { }, renameFrame() { }, openText() { }, commitText() { },
     addText() { }, importFiles() { }, saveToFile() { }, openExport() { }, openLibrary() { }
   };
