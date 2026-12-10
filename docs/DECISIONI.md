@@ -21,4 +21,5 @@
 | 10/12/2026 | Un solo riquadro di dettatura per nota, riferito da `dictId` nel record della nota | L'utente vuole che ogni Ctrl+Shift aggiunga testo sempre nello stesso riquadro, anche dopo chiusure e riaperture |
 | 10/12/2026 | Zoom minimo = il più piccolo tra 0,5% della scala adattiva e ¼ della vista che contiene tutta la nota | Scrivendo molto ingranditi la scala adattiva scendeva e non si poteva più rimpicciolire per vedere l'insieme |
 | 10/12/2026 | Push-to-talk anche con la penna: pressione di 250 ms sul microfono (barra o pannello), rilascio = stop; tocco breve invariato | Con il PC girato a tavoletta l'utente non vede la tastiera e Ctrl+Shift è scomodo |
+| 10/12/2026 | Pannello della dettatura senza testo (solo stato e frase provvisoria su una riga); pulsante «Porta qui il riquadro» quando è fuori schermo | Testo doppio e schermo occupato; il pannello mostrava anche testo di un riquadro già cancellato |
 | 10/12/2026 | Misure di prestazioni sul PC dell'utente con una copia dei dati reali dell'app installata | Il banco di prova in cloud non aveva la scala adattiva e non mostrava il problema |

@@ -9,19 +9,19 @@
 const D = (() => {
   const $ = s => document.querySelector(s), S = A.S;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ---------- pannello ---------- */
   const el = document.createElement('div');
   el.id = 'dict'; el.className = 'panel'; el.hidden = true;
+  // il testo dettato si vede solo nella nota (riquadro tratteggiato): il pannello resta piccolo
   el.innerHTML = `<div class="dh"><b>Dettatura</b><span id="dEng" class="dEng"></span><span style="flex:1"></span>
+      <button class="dhere" id="dHere" hidden title="Il riquadro della dettatura è fuori dallo schermo: portalo qui">Porta qui il riquadro</button>
       <button class="ib" id="dClose" title="Chiudi (il testo resta nella nota)"><svg><use href="#i-x"/></svg></button></div>
-    <div id="dText" class="dtext" aria-live="polite"></div>
-    <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto"><svg><use href="#i-mic"/></svg></button>
-      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> o il microfono con la penna mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
+    <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto (tieni premuto con la penna per parlare)"><svg><use href="#i-mic"/></svg></button>
+      <div class="dstat"><span id="dStat">Pronto</span><span id="dLive" class="dlive" aria-live="polite" hidden></span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> o il microfono con la penna mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
       <div id="dMeter" class="dmeter"><i></i></div></div>`;
   document.body.appendChild(el);
-  const tEl = $('#dText'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
+  const liveEl = $('#dLive'), hereEl = $('#dHere'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
 
   let pend = null;           // riquadro non ancora riempito: { doc, x, y } in coordinate del foglio
   let interim = '';          // testo provvisorio (non ancora definitivo)
@@ -35,11 +35,8 @@ const D = (() => {
 
   function setStat(s) { stEl.textContent = s; }
   function render() {
-    const it = cur(), txt = it ? it.text.replace(/\s*\n\s*/g, ' ') : '';
-    tEl.innerHTML = (txt ? esc(txt) : (interim || pending ? '' : '<span class="ph">Il testo che detti comparirà qui e nella nota.</span>'))
-      + (interim ? ` <span class="int">${esc(interim)}</span>` : '')
-      + (pending ? ` <span class="int">…</span>` : '');
-    tEl.scrollTop = tEl.scrollHeight;
+    // solo il testo provvisorio (riconoscimento online), su una riga: il definitivo va nella nota
+    liveEl.textContent = interim; liveEl.hidden = !interim;
     micEl.classList.toggle('on', listening);
     const bd = document.getElementById('bDict'); if (bd) bd.classList.toggle('on', listening);
     placeBox();
@@ -82,20 +79,28 @@ const D = (() => {
   const spot = () => cur() || (pend && S.doc && pend.doc === S.doc.id ? pend : null);
   function ensureSpot() {
     if (spot()) return;
+    const [x, y] = freshSpot();
+    pend = { doc: S.doc.id, x, y };
+  }
+  function freshSpot() {
     const [W, H] = A.viewSize();
     const at = hoverAt || lastAt;
-    const [sx, sy] = at && at[0] > 70 && at[1] > 60 ? at : [Math.max(80, W / 2 - 280), H * 0.22];
-    const [x, y] = A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
-    pend = { doc: S.doc.id, x, y };
+    // non sotto il pannello della dettatura, dove il testo non si vedrebbe
+    const pr = el.hidden ? null : el.getBoundingClientRect();
+    const ok = at && at[0] > 70 && at[1] > 60 && !(pr && at[1] > pr.top - 40 && at[0] > pr.left - 160 && at[0] < pr.right);
+    const [sx, sy] = ok ? at : [Math.max(80, W / 2 - 280), H * 0.22];
+    return A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
   }
   let dragging = null;
   function placeBox() {
     const sp = spot();
-    if (el.hidden || !sp) { box.hidden = true; return; }
+    if (el.hidden || !sp) { box.hidden = true; hereEl.hidden = true; return; }
     const it = cur(), z = S.view.z;
     const w = Math.max(160, (it ? it.w * z : 0)), h = Math.max(34, it ? it.h * z : S.opts.text.size * 1.3);
     const x = sp.x, y = sp.y;
     const [sx, sy] = A.toS(x, y);
+    const [VW, VH] = A.viewSize();
+    hereEl.hidden = !(sx + w < 0 || sy + h < 0 || sx > VW || sy > VH);
     box.hidden = false;
     box.classList.toggle('empty', !it);
     box.classList.toggle('on', listening || pending > 0);
@@ -124,6 +129,14 @@ const D = (() => {
       if (it) { const n = A.finish({ ...it, x: it.x + mx, y: it.y + my }); A.edit([{ id: n.id, a: n }]); }
       else if (pend) { pend.x += mx; pend.y += my; }
     }
+    placeBox();
+  };
+  // riquadro fuori dallo schermo: lo si porta dove si trovava la penna (o in alto nella vista), stesso oggetto
+  hereEl.onclick = () => {
+    if (!spot()) return;
+    const [x, y] = freshSpot(), it = cur();
+    if (it) { const n = A.finish({ ...it, x, y }); A.edit([{ id: n.id, a: n }]); }
+    else if (pend) { pend.x = x; pend.y = y; }
     placeBox();
   };
   box.addEventListener('pointerup', dropBox);
