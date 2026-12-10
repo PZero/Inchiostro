@@ -201,7 +201,9 @@ const A = (() => {
   let anim = 0;
   // scala del documento: con lo zoom adattivo, il livello a cui si scrive diventa il nuovo 100%
   const U = () => (S.doc && S.doc.unit) || 1;
-  function clampZ(z) { return G.clamp(z, 0.005 / U(), 100 / U()); }
+  // il massimo non scende mai sotto 100× la scala base: con lo zoom adattivo la scala attuale può
+  // essere molto più grossa di quella a cui erano stati scritti appunti più vecchi, che devono restare leggibili
+  function clampZ(z) { return G.clamp(z, 0.005 / U(), 100 / Math.min(U(), 1)); }
   function adaptScale() {
     if (!S.set.adaptive || !S.doc) return;
     const d = S.view.z * U();
