@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: lo zoom minimo permette sempre di vedere tutta la nota; dopo aver scritto molto ingranditi ci si fermava allo 0,5% della nuova scala adattiva (v20)
 - app: con il pannello della dettatura aperto, il testo incollato (come fanno i programmi di dettatura esterni, es. Wispr Flow) va nel riquadro della dettatura invece che in un testo nuovo (v19)
 - app: dettatura senza scatti: in automatico, se il modello grande sulla scheda grafica è più lento del parlato (grafica integrata: 27 s per 10 s, disegno a 4 fotogrammi al secondo) si passa per sempre a Whisper small sul processore; nuova scelta «Small sul processore» nelle impostazioni (v18)
 - app: un solo riquadro di dettatura per nota, salvato con la nota: tutto il dettato si aggiunge lì anche dopo aver chiuso il pannello o riaperto l'app; tolto «Nuovo blocco» (v17)

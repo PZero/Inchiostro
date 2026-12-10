@@ -203,7 +203,14 @@ const A = (() => {
   const U = () => (S.doc && S.doc.unit) || 1;
   // il massimo non scende mai sotto 100× la scala base: con lo zoom adattivo la scala attuale può
   // essere molto più grossa di quella a cui erano stati scritti appunti più vecchi, che devono restare leggibili
-  function clampZ(z) { return G.clamp(z, 0.005 / U(), 100 / Math.min(U(), 1)); }
+  // il minimo permette sempre di vedere tutta la nota (con un margine): scrivendo molto ingranditi la scala
+  // adattiva sposta il 100% verso il basso e lo 0,5% di quella scala non bastava più a vedere l'insieme
+  function clampZ(z) {
+    let lo = 0.005 / U();
+    const b = contentBounds();
+    if (b) lo = Math.min(lo, 0.25 * Math.min(W / ((b.x1 - b.x0) || 1), H / ((b.y1 - b.y0) || 1)));
+    return G.clamp(z, lo, 100 / Math.min(U(), 1));
+  }
   function adaptScale() {
     if (!S.set.adaptive || !S.doc) return;
     const d = S.view.z * U();
