@@ -13,6 +13,8 @@ js/store.js             IndexedDB (docs, items, kv) con ripiego in memoria
 js/render.js            rendering canvas: carta, pattern, pagine, tratti, evidenziatore, testo, immagini
 js/app.js               core: input penna/dita/mouse, palm rejection, strumenti, undo/redo, autosalvataggio
 js/ui.js                interfaccia: strumenti, preferiti, pagine, libreria, import/export, impostazioni, PWA
+js/dictate.js           dettatura vocale (Ctrl+Spazio) e pulsante microfono
+js/stt-worker.js         Whisper nel browser per la dettatura, in un Web Worker
 js/htr-worker.js        riconoscimento della scrittura a mano in un Web Worker (offline)
 vendor/                 jsPDF 2.5.2, pdf.js 3.11.174, transformers.js 3.8.1 + ONNX Runtime WASM (locali)
 models/                 TrOCR small handwritten quantizzato (Xenova/trocr-small-handwritten, ~68 MB)

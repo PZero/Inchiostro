@@ -11,3 +11,5 @@
 | 10/12/2026 | Dettatura con Whisper nel browser (turbo con WebGPU, small su CPU) + Web Speech online come ripiego | Qualità vicina a Wispr, offline dopo il primo download |
 | 10/12/2026 | Push-to-talk con Ctrl+Spazio tenuto premuto | Spazio da solo è già il pan; Ctrl+Spazio non è usato da Chrome su Windows |
 | 10/12/2026 | Progetto rinominato Inchiostro anche nella cartella locale | Richiesta dell'utente |
+| 10/12/2026 | Indice spaziale a più livelli (celle 512·8^l, ogni elemento nel livello adatto alla sua grandezza) | Con lo zoom adattivo i tratti coprivano migliaia di celle: 57 s per aprire la nota reale |
+| 10/12/2026 | Misure di prestazioni sul PC dell'utente con una copia dei dati reali dell'app installata | Il banco di prova in cloud non aveva la scala adattiva e non mostrava il problema |

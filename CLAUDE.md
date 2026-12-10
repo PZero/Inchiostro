@@ -22,6 +22,7 @@ PWA per prendere appunti a mano libera su PC Windows con penna e touch: foglio i
 - **Pan e zoom via trasformazione CSS** dei canvas, ridisegno vero a gesto fermo (140 ms) o con più di 1/5 di schermo scoperto.
 - Tratto in corso **incrementale**: la parte definitiva è cotta su un canvas di appoggio, a ogni frame si ridisegna solo la coda.
 - Canvas trasparenti vuoti nascosti (`visibility: hidden`) per non pesare sul compositore.
+- **Indice spaziale a più livelli** (celle 512·8^l): ogni elemento sta nel livello adatto alla sua grandezza. Con lo zoom adattivo i tratti sono enormi in coordinate del foglio: con una griglia unica la nota reale impiegava 57 s ad aprirsi.
 - Banco di prova: la nota reale dell'utente (2255 tratti, 165k punti, foglio 80 000 × 42 000) su schermo 1920×1200 al 250%. Gli script Playwright vanno lanciati con `serviceWorkers: 'block'`, altrimenti usano la versione in cache.
 
 ## Regole

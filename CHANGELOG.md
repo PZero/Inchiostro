@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: note grandi con zoom adattivo: apertura e ridisegno da 57 s a 0,3 s (indice spaziale a più livelli, v11)
 - app: dettatura vocale (pulsante microfono, Ctrl+Spazio) con Whisper offline o riconoscimento online; il testo diventa un oggetto della nota (v10)
 - app: anteprime della libreria anche per note importate o mai modificate
 - app: pan e zoom via trasformazione CSS, livelli vuoti nascosti, pagine PDF con mipmap e versioni scure precalcolate (v9)

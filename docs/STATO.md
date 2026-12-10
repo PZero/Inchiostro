@@ -1,9 +1,9 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v10`)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v11`)
 
 ## Fase attuale
-App pubblicata e installabile, in uso quotidiano dall'utente. Lavoro concentrato su prestazioni con note grandi e su nuove funzioni (dettatura).
+App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
 
 ## Fatto
 - Strumenti: penna con pressione, pennarello, evidenziatore, gomma (tratto e precisa), lazo, testo, cornici/pagine, secchiello, forme intelligenti, preferiti.
@@ -11,16 +11,22 @@ App pubblicata e installabile, in uso quotidiano dall'utente. Lavoro concentrato
 - Libreria dei fogli (Ctrl+O) con quaderni, ricerca e anteprime.
 - Import immagini, PDF e `.note`; export PNG, SVG, PDF, `.note`, backup.
 - Scrittura a mano → testo offline (TrOCR).
-- Dettatura: pulsante microfono e Ctrl+Spazio; Whisper offline (turbo con WebGPU, small su CPU) o riconoscimento di Chrome/Edge online; il testo diventa un oggetto della nota.
-- Prestazioni: tessere, pan/zoom via CSS, tratto incrementale, mipmap delle pagine PDF, palm rejection che non blocca più le dita.
+- Dettatura: microfono e Ctrl+Spazio; Whisper offline o riconoscimento online di Chrome/Edge.
+- Prestazioni: tessere, pan/zoom via CSS, tratto incrementale, mipmap delle pagine PDF, palm rejection che non blocca le dita.
+- **v11**: indice spaziale a più livelli. Con lo zoom adattivo i tratti sono enormi in coordinate del foglio e coprivano migliaia di celle: l'apertura della nota reale passa da 57 s a 0,3 s (misurato sul PC dell'utente con una copia dei suoi dati).
+
+## Banco di prova sul PC dell'utente
+- Schermo 1920×1080 al 125%, GPU AMD Radeon integrata; app installata da Chrome.
+- La nota reale dell'utente: 3351 tratti, 232k punti, unità adattiva ~1061, zoom 0,0016.
+- Misura: Playwright con `channel: 'chrome'`, copia della cartella IndexedDB di `pzero.github.io` in un profilo di prova (fuori dal repository), file locali serviti con `ctx.route`; cancellare la cartella `Service Worker` del profilo di prova, altrimenti risponde la cache.
 
 ## In corso
-- Verifica sul PC dell'utente che pan col dito, zoom e scrittura siano fluidi con la nota reale (in cloud: gesto da 3,7 s a ~0,7–1 s).
-- Verifica della dettatura con voce reale, WebGPU e motore online (non testabili in cloud).
+- Verifica dell'utente con penna e dita sulla v11: pan, zoom, scrittura, gomma, lazo (usano la stessa ricerca, attesi anch'essi più veloci, ma non misurati).
+- Verifica della dettatura con voce reale.
 
 ## Prossimi passi
-1. Se il pan è ancora lento sul PC: pannello di diagnostica nell'app (tempi per fase, versione, GPU).
-2. Tratto in corso: ridisegnare solo la zona della punta invece di copiare tutto lo schermo (costo alto su schermi 2,5x).
+1. Misurare pan, zoom e scrittura con la nota reale sul PC (script con gesti simulati).
+2. Tratto in corso: ridisegnare solo la zona della punta invece di copiare tutto lo schermo.
 3. Banner «Nuova versione disponibile» e `navigator.storage.persist()`.
 
 ## In pausa

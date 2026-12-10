@@ -14,7 +14,7 @@ const A = (() => {
     barrel: 'eraser', wheel: 'zoom', adaptive: true, dictEngine: 'auto', dictModel: 'auto', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false
   };
   const S = {
-    doc: null, byId: new Map(), grid: new Map(), frames: [], view: { x: 0, y: 0, z: 1 },
+    doc: null, byId: new Map(), grid: new Map(), glv: [], frames: [], view: { x: 0, y: 0, z: 1 },
     sel: new Set(), selFrame: null, tool: 'pen', act: null, prev: null, labels: [], textEd: null,
     opts: {
       pen: { color: '#1c1d21', size: 4 }, marker: { color: '#2b59c3', size: 9 }, hl: { color: '#ffe14d', size: 20, straight: false },
@@ -42,22 +42,39 @@ const A = (() => {
   const toW = (sx, sy) => [(sx - S.view.x) / S.view.z, (sy - S.view.y) / S.view.z];
   const toS = (wx, wy) => [wx * S.view.z + S.view.x, wy * S.view.z + S.view.y];
 
-  /* ---------- indice spaziale a griglia ---------- */
-  function cells(b, fn) {
-    const x0 = Math.floor(b.x0 / CELL), x1 = Math.floor(b.x1 / CELL), y0 = Math.floor(b.y0 / CELL), y1 = Math.floor(b.y1 / CELL);
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) fn(x + ',' + y);
+  /* ---------- indice spaziale a griglia, a più livelli ----------
+     Ogni elemento sta nel livello le cui celle (CELL·8^l) sono grandi almeno quanto lui, quindi
+     occupa al massimo 2×2 celle a qualunque scala: con lo zoom adattivo i tratti scritti molto
+     lontano sono enormi in coordinate del foglio e in una griglia unica coprirebbero migliaia di celle. */
+  const LVMAX = 14;
+  function gLevel(b) {
+    const s = Math.max(b.x1 - b.x0, b.y1 - b.y0);
+    let l = 0, c = CELL;
+    while (s > c && l < LVMAX) { c *= 8; l++; }
+    return l;
   }
-  const gridAdd = it => cells(it.bb, k => { let s = S.grid.get(k); if (!s) S.grid.set(k, s = new Set()); s.add(it.id); });
-  const gridDel = it => cells(it.bb, k => { const s = S.grid.get(k); if (s) { s.delete(it.id); if (!s.size) S.grid.delete(k); } });
+  function cells(b, fn) {
+    const l = gLevel(b), c = CELL * 8 ** l;
+    const x0 = Math.floor(b.x0 / c), x1 = Math.floor(b.x1 / c), y0 = Math.floor(b.y0 / c), y1 = Math.floor(b.y1 / c);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) fn(l + ':' + x + ',' + y);
+    return l;
+  }
+  const gridAdd = it => { const l = cells(it.bb, k => { let s = S.grid.get(k); if (!s) S.grid.set(k, s = new Set()); s.add(it.id); }); S.glv[l] = (S.glv[l] || 0) + 1; };
+  const gridDel = it => { const l = cells(it.bb, k => { const s = S.grid.get(k); if (s) { s.delete(it.id); if (!s.size) S.grid.delete(k); } }); S.glv[l]--; };
   function query(x0, y0, x1, y1) {
-    const ids = new Set(), out = [];
-    const cx0 = Math.floor(x0 / CELL), cx1 = Math.floor(x1 / CELL), cy0 = Math.floor(y0 / CELL), cy1 = Math.floor(y1 / CELL);
-    if ((cx1 - cx0 + 1) * (cy1 - cy0 + 1) > S.grid.size * 2) {
+    const ids = new Set(), out = [], rng = [];
+    let n = 0;
+    for (let l = 0; l <= LVMAX; l++) {
+      if (!S.glv[l]) continue;
+      const c = CELL * 8 ** l, r = [l, Math.floor(x0 / c), Math.floor(y0 / c), Math.floor(x1 / c), Math.floor(y1 / c)];
+      n += (r[3] - r[1] + 1) * (r[4] - r[2] + 1); rng.push(r);
+    }
+    if (n > S.grid.size * 2) {
       for (const it of S.byId.values()) if (it.bb.x1 >= x0 && it.bb.x0 <= x1 && it.bb.y1 >= y0 && it.bb.y0 <= y1) out.push(it);
       return out.sort((a, b) => a.z - b.z);
     }
-    for (let x = cx0; x <= cx1; x++) for (let y = cy0; y <= cy1; y++) {
-      const s = S.grid.get(x + ',' + y);
+    for (const [l, cx0, cy0, cx1, cy1] of rng) for (let x = cx0; x <= cx1; x++) for (let y = cy0; y <= cy1; y++) {
+      const s = S.grid.get(l + ':' + x + ',' + y);
       if (s) for (const id of s) ids.add(id);
     }
     for (const id of ids) {
@@ -153,7 +170,7 @@ const A = (() => {
     return { id: G.uid(), title: title || 'Senza titolo', folder: folder || '', tags: [], created: t, updated: t, paper: 'auto', pattern: 'dots', spacing: 32, frames: [], view: null, thumb: null };
   }
   function setDoc(doc, items) {
-    tcReset(); S.doc = doc; S.byId.clear(); S.grid.clear(); S.dirty.clear(); S.dels.clear();
+    tcReset(); S.doc = doc; S.byId.clear(); S.grid.clear(); S.glv = []; S.dirty.clear(); S.dels.clear();
     S.zc = 1;
     for (const it of items) { if (!it.bb) finish(it); S.byId.set(it.id, it); gridAdd(it); if (it.z >= S.zc) S.zc = it.z + 1; }
     S.frames = (doc.frames || []).map(f => ({ ...f }));
