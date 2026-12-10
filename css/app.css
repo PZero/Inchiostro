@@ -234,6 +234,13 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #tools[data-dock=left], #tools[data-dock=right] { top: 68px; transform: none; max-height: calc(100vh - 80px) }
 .qs { height: 34px }
 .fav { height: 34px }
+/* barra compatta: si trascina e si lancia con penna, dito o mouse (gestito in ui.js) */
+#tools { touch-action: none; padding: 4px; gap: 1px; overscroll-behavior: contain }
+#tools .ib { width: 38px; height: 36px }
+#tools .ib .dot { right: 4px; bottom: 4px; width: 8px; height: 8px }
+#tools .qs, #tools .fav { width: 38px; height: 28px }
+#tools .sep { margin: 2px 0 }
+#tools[data-dock=top] .sep, #tools[data-dock=bottom] .sep { margin: 0 2px }
 #toast { background: light-dark(#1c1d21, #eceef1); color: light-dark(#fff, #1c1d21) }
 
 /* dettatura */

@@ -420,6 +420,97 @@
   }
 
   /* ---------- impostazioni ---------- */
+  /* ---------- barra: trascinamento con penna, dito o mouse, lancio con inerzia e «tac» ----------
+     La barra scorre quando è più lunga dello schermo. Si trascina in qualunque punto (anche sopra
+     i pulsanti: oltre 8 px di movimento il tocco diventa trascinamento e il clic non scatta); al
+     rilascio continua con la velocità del gesto e rallenta per attrito. Ogni 40 px un «tac». */
+  (function toolScroll() {
+    const col = () => getComputedStyle(tools).flexDirection === 'column';
+    const pos = () => col() ? tools.scrollTop : tools.scrollLeft;
+    const setPos = v => { if (col()) tools.scrollTop = v; else tools.scrollLeft = v; };
+    const room = () => col() ? tools.scrollHeight - tools.clientHeight : tools.scrollWidth - tools.clientWidth;
+    const at = e => col() ? e.clientY : e.clientX;
+    const STEP = 40, SLOP = 8;
+    let drag = null, v = 0, raf = 0, noClick = 0, ac = null, noise = null, lastStep = null, lastTac = 0, wheelUntil = 0;
+
+    function tac(speed) {
+      if (!S.set.tick || !ac) return;
+      const t0 = performance.now(); if (t0 - lastTac < 28) return; lastTac = t0;
+      try {
+        if (ac.state === 'suspended') ac.resume();
+        const t = ac.currentTime, src = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain();
+        src.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = 2600 + Math.min(1, speed) * 900; bp.Q.value = 4;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+        src.connect(bp).connect(g).connect(ac.destination); src.start(t); src.stop(t + 0.035);
+      } catch (e) { /* audio non disponibile */ }
+    }
+    function audioInit() {
+      if (ac || !S.set.tick) return;
+      try {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        noise = ac.createBuffer(1, Math.round(ac.sampleRate * 0.03), ac.sampleRate);
+        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      } catch (e) { ac = null; }
+    }
+    tools.addEventListener('scroll', () => {
+      const s = Math.floor(pos() / STEP);
+      if (lastStep !== null && s !== lastStep && (drag || raf || performance.now() < wheelUntil)) tac(Math.abs(v));
+      lastStep = s;
+    }, { passive: true });
+
+    function stopFling() { cancelAnimationFrame(raf); raf = 0; }
+    function fling() {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      let t = null, p = pos();
+      const step = now => {
+        const dt = t === null ? 0 : Math.max(0, Math.min(40, now - t)); t = now;
+        p = Math.max(0, Math.min(room(), p + v * dt)); setPos(p);
+        v *= Math.pow(0.9965, dt); // attrito: dimezza la velocità in circa 200 ms
+        if (Math.abs(v) < 0.03 || p <= 0 || p >= room()) { raf = 0; v = 0; return; }
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+    tools.addEventListener('pointerdown', e => {
+      audioInit();
+      stopFling();
+      if (e.button > 0 || room() <= 0) return;
+      drag = { id: e.pointerId, p0: at(e), s0: pos(), moved: false, target: e.target, pts: [[e.timeStamp, at(e)]] };
+    });
+    tools.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = at(e) - drag.p0;
+      if (!drag.moved) {
+        if (Math.abs(d) < SLOP) return;
+        drag.moved = true;
+        try { tools.setPointerCapture(e.pointerId); } catch (_) { }
+        // annulla la pressione lunga di un preferito, che salverebbe il colore
+        drag.target.dispatchEvent(new PointerEvent('pointerleave', { pointerId: e.pointerId }));
+      }
+      e.preventDefault();
+      setPos(drag.s0 - d);
+      drag.pts.push([e.timeStamp, at(e)]);
+      while (drag.pts.length > 2 && e.timeStamp - drag.pts[0][0] > 90) drag.pts.shift();
+      const [t0, p0] = drag.pts[0]; v = e.timeStamp > t0 ? -(at(e) - p0) / (e.timeStamp - t0) : 0;
+    });
+    const end = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.moved) {
+        noClick = performance.now() + 400;
+        const [t0, p0] = drag.pts[0];
+        v = e.timeStamp - t0 > 0 && e.timeStamp - drag.pts[drag.pts.length - 1][0] < 60 ? -(at(e) - p0) / (e.timeStamp - t0) : 0;
+        v = Math.max(-6, Math.min(6, v));
+        if (e.type === 'pointerup' && Math.abs(v) > 0.15) fling(); else v = 0;
+      }
+      drag = null;
+    };
+    tools.addEventListener('pointerup', end);
+    tools.addEventListener('pointercancel', end);
+    // dopo un trascinamento il rilascio non deve premere il pulsante sotto la penna
+    tools.addEventListener('click', e => { if (performance.now() < noClick) { e.stopPropagation(); e.preventDefault(); noClick = 0; } }, true);
+    tools.addEventListener('wheel', () => { audioInit(); stopFling(); wheelUntil = performance.now() + 200; }, { passive: true });
+  })();
+
   async function saveSettings() { await Store.kvSet('settings', { v: 2, set: S.set, opts: S.opts, favs: S.favs }); }
   function openSettings() {
     const s = S.set;
@@ -445,6 +536,7 @@
       <div class="row"><span>Rotellina del mouse</span>${sel('wheel', [['zoom', 'Zoom'], ['scroll', 'Scorri (Ctrl = zoom)']])}</div>
       <div class="row"><span>Posizione barra strumenti</span>${sel('dock', [['left', 'Sinistra'], ['right', 'Destra (mancini)'], ['top', 'In alto'], ['bottom', 'In basso']])}</div>
       ${tog('mini', 'Mostra la minimappa')}
+      ${tog('tick', 'Suono della barra', 'Un «tac» leggero per ogni strumento che scorre quando trascini o lanci la barra')}
       <h3>Scrittura a mano in testo</h3>
       <div class="row"><span>Modello offline<small id="htrState">${htrReady ? 'Pronto: funziona anche senza rete' : 'Circa 90 MB, scaricati una sola volta dal sito dell\u2019app'}</small></span><button class="btn" id="htrGet">${htrReady ? 'Verifica' : 'Scarica ora'}</button></div>
       <p class="hint" style="margin-top:0">Seleziona la scrittura col lazo e premi «In testo». Il riconoscimento avviene sul PC; il modello è addestrato soprattutto sull\u2019inglese, quindi con accenti e corsivo stretto può sbagliare: il testo resta modificabile prima di confermare.</p>

@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v13`)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v14`)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -16,6 +16,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - **v11**: indice spaziale a più livelli. Con lo zoom adattivo i tratti sono enormi in coordinate del foglio e coprivano migliaia di celle: l'apertura della nota reale passa da 57 s a 0,3 s (misurato sul PC dell'utente con una copia dei suoi dati).
 - **v12**: lo zoom massimo non scende mai sotto 100× la scala base: prima era legato alla scala adattiva attuale e non si potevano più rileggere appunti scritti a una scala più fine.
 - **v13**: versione in uso in fondo alla barra; il service worker scarica con `cache: 'reload'`. La v12 dell'utente era rimasta con l'app.js della v11 perché l'aggiornamento era partito entro i 10 minuti di cache HTTP di GitHub Pages.
+- **v14**: barra compatta (pulsanti 38 px) che si trascina e si lancia con la penna, con inerzia e «tac» audio (Web Audio, disattivabile).
 
 ## Banco di prova sul PC dell'utente
 - Schermo 1920×1080 al 125%, GPU AMD Radeon integrata; app installata da Chrome.
@@ -23,7 +24,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - Misura: Playwright con `channel: 'chrome'`, copia della cartella IndexedDB di `pzero.github.io` in un profilo di prova (fuori dal repository), file locali serviti con `ctx.route`; cancellare la cartella `Service Worker` del profilo di prova, altrimenti risponde la cache.
 
 ## In corso
-- Verifica dell'utente con penna e dita sulla v11: pan, zoom, scrittura, gomma, lazo (usano la stessa ricerca, attesi anch'essi più veloci, ma non misurati).
+- Verifica dell'utente sulla v14: zoom spinto sugli appunti piccoli, barra che scorre con la penna (sensazione e volume del «tac»); con penna e dita anche pan, zoom, scrittura, gomma, lazo (usano la stessa ricerca, attesi anch'essi più veloci, ma non misurati).
 - Verifica della dettatura con voce reale.
 
 ## Prossimi passi
