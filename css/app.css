@@ -269,4 +269,14 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #dict .dstat small { font-weight: 400; color: var(--muted); font-size: 12px }
 #dict kbd { font: 600 11px var(--font); background: var(--hover); border-radius: 5px; padding: 1px 5px }
 #dict .dmeter { width: 70px; height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden }
+/* riquadro della dettatura sopra la nota: si trascina, il testo dettato finisce lì dentro */
+#dbox { position: fixed; left: 0; top: 0; z-index: 12; border: 2px dashed var(--accent); border-radius: 8px; cursor: move; touch-action: none; background: color-mix(in srgb, var(--accent) 5%, transparent) }
+#dbox[hidden] { display: none }
+#dbox.on { border-color: #d03b30; animation: dbox 1.4s ease-in-out infinite }
+#dbox.drag { opacity: .75; animation: none }
+#dbox .dgrip { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; font: 600 11px var(--font); color: #fff; background: var(--accent); padding: 3px 8px; border-radius: 6px; white-space: nowrap; user-select: none }
+#dbox.on .dgrip { background: #d03b30 }
+#dbox .dph { display: none; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted) }
+#dbox.empty .dph { display: block }
+@keyframes dbox { 50% { border-color: color-mix(in srgb, #d03b30 35%, transparent) } }
 #dict .dmeter i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .08s }

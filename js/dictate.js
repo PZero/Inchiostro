@@ -1,6 +1,8 @@
 'use strict';
 /* Dettatura ("sbobinamento"): racconti gli appunti a voce e il testo finisce nella nota.
-   - Tieni premuto Ctrl+Spazio per parlare (push-to-talk), oppure usa il pulsante microfono.
+   - Tieni premuti Ctrl+Shift per parlare (push-to-talk), oppure usa il pulsante microfono.
+   - Il testo va in un riquadro che compare dove si trova la penna (o il mouse): lo si trascina dove
+     si vuole e resta lo stesso oggetto per tutta la dettatura, finché non si chiede un nuovo blocco.
    - Motori: Whisper nel browser (offline, punteggiatura, ottima qualità con WebGPU)
      oppure il riconoscimento vocale di Chrome/Edge (online, testo in tempo reale).
    - Il testo dettato diventa un oggetto di testo della nota: si salva e resta lì. */
@@ -17,7 +19,7 @@ const D = (() => {
       <button class="ib" id="dClose" title="Chiudi (il testo resta nella nota)"><svg><use href="#i-x"/></svg></button></div>
     <div id="dText" class="dtext" aria-live="polite"></div>
     <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto"><svg><use href="#i-mic"/></svg></button>
-      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuto <kbd>Ctrl</kbd>+<kbd>Spazio</kbd> mentre parli, oppure tocca il microfono</small></div>
+      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> mentre parli, oppure tocca il microfono. Trascina il riquadro tratteggiato dove vuoi</small></div>
       <div id="dMeter" class="dmeter"><i></i></div></div>`;
   document.body.appendChild(el);
   const tEl = $('#dText'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
@@ -27,10 +29,10 @@ const D = (() => {
   let listening = false, ptt = false, engine = null, pending = 0;
 
   function open() { el.hidden = false; showEngine(); render(); }
-  function close() { stop(); el.hidden = true; block = null; interim = ''; }
+  function close() { stop(); el.hidden = true; block = null; interim = ''; placeBox(); }
   function toggle() { el.hidden ? open() : close(); }
   $('#dClose').onclick = close;
-  $('#dNew').onclick = () => { block = null; interim = ''; render(); A.toast('Il prossimo testo andrà in un nuovo blocco'); };
+  $('#dNew').onclick = () => { block = null; interim = ''; ensureBlock(); render(); A.toast('Nuovo blocco: trascina il riquadro dove vuoi'); };
   micEl.onclick = () => listening ? stop() : start();
 
   function setStat(s) { stEl.textContent = s; }
@@ -41,6 +43,7 @@ const D = (() => {
       + (pending ? ` <span class="int">…</span>` : '');
     tEl.scrollTop = tEl.scrollHeight;
     micEl.classList.toggle('on', listening);
+    placeBox();
   }
 
   /* ---------- testo nella nota ---------- */
@@ -63,21 +66,79 @@ const D = (() => {
     if (!/[.!?…:;,]$/.test(s)) s += '.';
     return s;
   }
+  /* ---------- riquadro della dettatura ----------
+     Nasce dove si trova la penna (o il mouse) quando parte la dettatura, mostrato come cornice
+     tratteggiata sopra la nota. Si trascina con penna, dito o mouse; tutto il testo dettato finisce
+     lì dentro finché non si chiede un nuovo blocco o si chiude il pannello. */
+  const stage = document.getElementById('stage');
+  let hoverAt = null;
+  stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') hoverAt = [e.clientX, e.clientY]; }, { passive: true });
+  stage.addEventListener('pointerleave', () => { hoverAt = null; });
+  const box = document.createElement('div');
+  box.id = 'dbox'; box.hidden = true;
+  box.innerHTML = '<span class="dgrip">✥ Dettatura · trascina</span><span class="dph">Parla…</span>';
+  document.body.appendChild(box);
+  const live = () => block && S.byId.get(block.id);
+  function ensureBlock() {
+    if (block && (live() || !block.raw)) return block;
+    const z = S.view.z, [W, H] = A.viewSize(), size = S.opts.text.size / z, maxW = 560 / z;
+    const [sx, sy] = hoverAt && hoverAt[0] > 70 && hoverAt[1] > 60 ? hoverAt : [Math.max(80, W / 2 - 280), H * 0.22];
+    const [x, y] = A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
+    block = { id: G.uid(), x, y, size, maxW, raw: '', color: S.opts.text.color };
+    return block;
+  }
+  let dragging = null;
+  function placeBox() {
+    if (el.hidden || !block) { box.hidden = true; return; }
+    const it = live(), z = S.view.z;
+    const x = it ? it.x : block.x, y = it ? it.y : block.y;
+    const w = Math.max(160, (it ? it.w : 0) * z), h = Math.max(34, (it ? it.h : block.size * 1.3) * z);
+    const [sx, sy] = A.toS(x, y);
+    box.hidden = false;
+    box.classList.toggle('empty', !it);
+    box.classList.toggle('on', listening || pending > 0);
+    const dx = dragging ? dragging.dx : 0, dy = dragging ? dragging.dy : 0;
+    box.style.transform = `translate(${Math.round(sx - 6 + dx)}px,${Math.round(sy - 6 + dy)}px)`;
+    box.style.width = Math.round(w + 12) + 'px'; box.style.height = Math.round(h + 12) + 'px';
+  }
+  box.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    e.preventDefault(); e.stopPropagation();
+    box.setPointerCapture(e.pointerId);
+    dragging = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 };
+    box.classList.add('drag');
+  });
+  box.addEventListener('pointermove', e => {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    dragging.dx = e.clientX - dragging.x0; dragging.dy = e.clientY - dragging.y0;
+    placeBox();
+  });
+  const dropBox = e => {
+    if (!dragging || e.pointerId !== dragging.id) return;
+    const z = S.view.z, mx = dragging.dx / z, my = dragging.dy / z;
+    dragging = null; box.classList.remove('drag');
+    if (mx || my) {
+      const it = live();
+      if (it) { const n = A.finish({ ...it, x: it.x + mx, y: it.y + my }); A.edit([{ id: n.id, a: n }]); }
+      else if (block) { block.x += mx; block.y += my; }
+    }
+    placeBox();
+  };
+  box.addEventListener('pointerup', dropBox);
+  box.addEventListener('pointercancel', dropBox);
+  // il riquadro segue la vista (pan, zoom) e le modifiche (annulla, lazo)
+  for (const k of ['onView', 'onState']) { const prev = A[k]; A[k] = (...a) => { if (prev) prev(...a); placeBox(); }; }
+
   function addPhrase(p) {
     p = tidy(p);
     if (!p) return;
-    const z = S.view.z, [W, H] = A.viewSize();
-    if (!block || !S.byId.get(block.id)) {
-      const size = S.opts.text.size / z, maxW = 560 / z;
-      const [x, y] = A.toW(Math.max(80, W / 2 - 280), H * 0.22);
-      block = { id: G.uid(), x, y, size, maxW, raw: '', color: S.opts.text.color };
-    }
+    ensureBlock();
     block.raw = block.raw ? block.raw + ' ' + p : p;
     const text = wrap(block.raw, block.size, block.maxW), m = R.measure(text, block.size);
     const old = S.byId.get(block.id);
     const it = A.finish({ id: block.id, type: 'text', text, size: block.size, color: block.color, x: old ? old.x : block.x, y: old ? old.y : block.y, w: m.w, h: m.h, rot: old ? old.rot : 0, z: old ? old.z : A.nextZ() });
     A.edit([{ id: it.id, a: it }]);
-    render();
+    render(); placeBox();
   }
 
   /* ---------- motore: riconoscimento vocale del browser (online, in tempo reale) ---------- */
@@ -219,6 +280,7 @@ const D = (() => {
   async function start() {
     if (listening) return;
     if (el.hidden) open();
+    ensureBlock();
     listening = true; render(); setStat('Ascolto…');
     try { engine = pickEngine(); showEngine(); await engine.start(); }
     catch (e) {
@@ -235,16 +297,24 @@ const D = (() => {
   }
   function finished() { engine = null; render(); if (!listening && !pending) setStat('Pronto'); }
 
-  /* push-to-talk: Ctrl+Spazio tenuto premuto (prima degli altri gestori della tastiera) */
+  /* push-to-talk: Ctrl+Shift tenuti premuti. Parte dopo un attimo (180 ms) solo se nel frattempo
+     non arriva un altro tasto, così Ctrl+Shift+Z e le altre scorciatoie restano libere. */
+  let armT = 0;
+  const disarm = () => { clearTimeout(armT); armT = 0; };
   addEventListener('keydown', e => {
-    if (e.code === 'Space' && (e.ctrlKey || e.metaKey) && !e.altKey) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (!e.repeat && !ptt) { ptt = true; start(); }
+    const mod = e.key === 'Control' || e.key === 'Shift';
+    if (mod && e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey) {
+      if (!e.repeat && !ptt && !armT) armT = setTimeout(() => { armT = 0; ptt = true; start(); }, 180);
+      return;
     }
+    if (!mod) { disarm(); if (ptt) { ptt = false; stop(); } } // un'altra scorciatoia: niente dettatura
   }, true);
-  const release = e => { if (ptt && (e.code === 'Space' || e.key === 'Control' || e.key === 'Meta')) { ptt = false; e.preventDefault && e.preventDefault(); stop(); } };
-  addEventListener('keyup', release, true);
-  addEventListener('blur', () => { if (ptt) { ptt = false; stop(); } });
+  addEventListener('keyup', e => {
+    if (e.key !== 'Control' && e.key !== 'Shift') return;
+    disarm();
+    if (ptt) { ptt = false; stop(); }
+  }, true);
+  addEventListener('blur', () => { disarm(); if (ptt) { ptt = false; stop(); } });
 
   Store.kvGet('dictReady').then(v => { if (v) wReady = true; }).catch(() => { });
   return { open, close, toggle, start, stop, preload, get ready() { return wReady; }, get info() { return wInfo; }, _add: addPhrase, _transcribe: transcribe };

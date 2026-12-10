@@ -13,7 +13,7 @@ PWA per prendere appunti a mano libera su PC Windows con penna e touch: foglio i
 - `js/render.js` carta, pattern, tratti, evidenziatore, testo, immagini (mipmap e versioni scure precalcolate per le pagine PDF).
 - `js/app.js` core: input penna/dita/mouse, palm rejection, strumenti, undo/redo, autosalvataggio, rendering.
 - `js/ui.js` interfaccia: barra, preferiti, pagine, libreria, import/export, impostazioni, PWA, scrittura a mano → testo.
-- `js/dictate.js` dettatura (Ctrl+Spazio tenuto premuto) · `js/stt-worker.js` Whisper nel browser.
+- `js/dictate.js` dettatura (Ctrl+Shift tenuti premuti, riquadro trascinabile) · `js/stt-worker.js` Whisper nel browser.
 - `js/htr-worker.js` riconoscimento della scrittura a mano (TrOCR, modello in `models/`).
 - `vendor/` jsPDF, pdf.js, transformers.js + ONNX Runtime WASM · `js/version.js` versione dell'app · `sw.js` service worker offline-first (scarica con `cache: 'reload'` per non mettere in cache file vecchi).
 

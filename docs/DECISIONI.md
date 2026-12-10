@@ -15,4 +15,5 @@
 | 10/12/2026 | Zoom massimo = 100 / min(unità, 1) invece di 100 / unità | Con lo zoom adattivo gli appunti scritti a scala più fine diventavano illeggibili |
 | 10/12/2026 | Versione unica in `js/version.js`, letta da service worker e pagina; installazione con `cache: 'reload'` | L'etichetta mostra il codice che gira davvero; la cache HTTP aveva messo file vecchi in una cache nuova |
 | 10/12/2026 | Scorrimento della barra gestito in JS (touch-action: none, soglia 8 px, attrito 0,9965/ms) | La penna non fa scorrere nativamente; serve lo stesso gesto per penna, dito e mouse, con inerzia e suono |
+| 10/12/2026 | Dettatura con Ctrl+Shift tenuti invece di Ctrl+Spazio; riquadro unico trascinabile nato dove si trova la penna | Richiesta dell'utente: decidere dove va il testo e continuare a dettare nello stesso oggetto |
 | 10/12/2026 | Misure di prestazioni sul PC dell'utente con una copia dei dati reali dell'app installata | Il banco di prova in cloud non aveva la scala adattiva e non mostrava il problema |
