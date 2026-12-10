@@ -1,16 +1,19 @@
-/* Service Worker: offline-first. Aggiorna VERSION a ogni rilascio.
+/* Service Worker: offline-first. La versione sta in js/version.js: aggiornala a ogni rilascio.
    Il modello di riconoscimento (models/) e il runtime WASM (vendor/transformers/) non sono
    precaricati: vengono messi in cache al primo uso (o con Impostazioni > Scarica ora). */
-const VERSION = 'inchiostro-v12';
+importScripts('js/version.js');
+const VERSION = APP_VERSION;
 const MODELS = 'inchiostro-models'; // cache persistente: non si svuota agli aggiornamenti
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js', 'js/dictate.js', 'js/stt-worker.js',
+  'js/version.js', 'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js', 'js/dictate.js', 'js/stt-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache: 'reload' salta la cache HTTP del browser (GitHub Pages la tiene valida 10 minuti):
+  // senza, una versione nuova poteva finire in cache con i file della precedente, per sempre
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('inchiostro-') && k !== VERSION && k !== MODELS).map(k => caches.delete(k)))).then(() => self.clients.claim()));

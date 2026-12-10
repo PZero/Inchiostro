@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v12`)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v13`)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -15,6 +15,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - Prestazioni: tessere, pan/zoom via CSS, tratto incrementale, mipmap delle pagine PDF, palm rejection che non blocca le dita.
 - **v11**: indice spaziale a più livelli. Con lo zoom adattivo i tratti sono enormi in coordinate del foglio e coprivano migliaia di celle: l'apertura della nota reale passa da 57 s a 0,3 s (misurato sul PC dell'utente con una copia dei suoi dati).
 - **v12**: lo zoom massimo non scende mai sotto 100× la scala base: prima era legato alla scala adattiva attuale e non si potevano più rileggere appunti scritti a una scala più fine.
+- **v13**: versione in uso in fondo alla barra; il service worker scarica con `cache: 'reload'`. La v12 dell'utente era rimasta con l'app.js della v11 perché l'aggiornamento era partito entro i 10 minuti di cache HTTP di GitHub Pages.
 
 ## Banco di prova sul PC dell'utente
 - Schermo 1920×1080 al 125%, GPU AMD Radeon integrata; app installata da Chrome.

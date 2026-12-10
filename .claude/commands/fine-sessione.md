@@ -5,10 +5,10 @@ model: sonnet
 
 Chiudiamo la sessione. Senza rileggere file che non servono:
 
-1. Aggiorna `docs/STATO.md`: data di oggi, versione dell'app (`VERSION` in `sw.js`), fase attuale, cosa è stato fatto in questa sessione, cosa è in corso, prossimi passi, cosa è in pausa. **Riscrivi** il file tenendolo sotto le 60 righe: è una fotografia dello stato, non un diario.
+1. Aggiorna `docs/STATO.md`: data di oggi, versione dell'app (`APP_VERSION` in `js/version.js`), fase attuale, cosa è stato fatto in questa sessione, cosa è in corso, prossimi passi, cosa è in pausa. **Riscrivi** il file tenendolo sotto le 60 righe: è una fotografia dello stato, non un diario.
 2. Aggiungi a `docs/DECISIONI.md` le decisioni prese oggi (una riga nella tabella: data, decisione, motivazione). Non riscrivere quelle vecchie. Aggiorna `docs/DOMANDE-APERTE.md`: togli le domande risolte, aggiungi le nuove.
 3. Se è cambiato codice dell'app:
-   - verifica che `VERSION` in `sw.js` sia stata aumentata rispetto all'ultimo commit (`git diff HEAD -- sw.js`); se no, aumentala di uno, altrimenti l'app installata non si aggiorna;
+   - verifica che `APP_VERSION` in `js/version.js` sia stata aumentata rispetto all'ultimo commit (`git diff HEAD -- js/version.js`); se no, aumentala di uno, altrimenti l'app installata non si aggiorna;
    - se un file nuovo deve funzionare offline, controlla che sia nell'elenco `SHELL` di `sw.js`;
    - controlla la sintassi con `node --check` sui file `js/` modificati e, se ci sono script di prova, eseguili e riporta l'esito;
    - allinea la sezione Architettura di `CLAUDE.md`.

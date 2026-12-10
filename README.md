@@ -43,7 +43,7 @@ Dopo l'installazione, i file `.note` si aprono con doppio clic da Esplora file.
 
 ## Aggiornare
 
-Modifica i file e incrementa `VERSION` in `sw.js`: i client scaricano la nuova versione al
+Modifica i file e incrementa `APP_VERSION` in `js/version.js`: i client scaricano la nuova versione al
 successivo avvio.
 
 ## Dove sono i dati

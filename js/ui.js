@@ -32,7 +32,8 @@
       + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: racconta gli appunti a voce (tieni premuto Ctrl+Spazio)">${ic('mic')}</button>`
       + `<i class="sep"></i><div id="sizes" class="sizes keep"></div>`
       + `<i class="sep"></i><div id="favs" style="display:contents"></div>`
-      + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`;
+      + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`
+      + `<span class="ver keep" title="Versione dell'app in uso">${(self.APP_VERSION || '?').replace('inchiostro-', '')}</span>`;
     tools.querySelectorAll('.tool').forEach(b => b.addEventListener('click', () => {
       const t = b.dataset.tool;
       if (S.tool === t && !tools.classList.contains('collapsed')) togglePop('tool', b); else { setTool(t); if (t === 'frame') openToolPop(b); }
@@ -936,7 +937,7 @@
   $('#bInstall').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; $('#bInstall').hidden = true; };
   addEventListener('appinstalled', () => { $('#bInstall').hidden = true; A.toast('Inchiostro installato'); });
   if ('serviceWorker' in navigator && !IN_FRAME && /^https:|^http:\/\/(localhost|127\.)/.test(location.href)) {
-    navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('SW', e));
   }
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') A.flush(); });
   addEventListener('pagehide', () => A.flush());

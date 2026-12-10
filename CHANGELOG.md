@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: versione in uso mostrata in fondo alla barra; il service worker scarica i file saltando la cache del browser (prima una versione nuova poteva restare con i file della precedente), versione in `js/version.js` (v13)
 - app: zoom massimo mai sotto 100× la scala base, per rileggere appunti scritti a una scala adattiva più fine (v12)
 - app: note grandi con zoom adattivo: apertura e ridisegno da 57 s a 0,3 s (indice spaziale a più livelli, v11)
 - app: dettatura vocale (pulsante microfono, Ctrl+Spazio) con Whisper offline o riconoscimento online; il testo diventa un oggetto della nota (v10)

@@ -15,7 +15,7 @@ PWA per prendere appunti a mano libera su PC Windows con penna e touch: foglio i
 - `js/ui.js` interfaccia: barra, preferiti, pagine, libreria, import/export, impostazioni, PWA, scrittura a mano → testo.
 - `js/dictate.js` dettatura (Ctrl+Spazio tenuto premuto) · `js/stt-worker.js` Whisper nel browser.
 - `js/htr-worker.js` riconoscimento della scrittura a mano (TrOCR, modello in `models/`).
-- `vendor/` jsPDF, pdf.js, transformers.js + ONNX Runtime WASM · `sw.js` service worker offline-first.
+- `vendor/` jsPDF, pdf.js, transformers.js + ONNX Runtime WASM · `js/version.js` versione dell'app · `sw.js` service worker offline-first (scarica con `cache: 'reload'` per non mettere in cache file vecchi).
 
 ## Prestazioni (decisioni importanti, non rimetterle in discussione senza misure)
 - Inchiostro disegnato in **tessere bitmap** 256 px (cache LRU 240): una modifica ridisegna solo le tessere toccate, i nuovi tratti in cima si aggiungono senza ridisegnare.
@@ -23,10 +23,10 @@ PWA per prendere appunti a mano libera su PC Windows con penna e touch: foglio i
 - Tratto in corso **incrementale**: la parte definitiva è cotta su un canvas di appoggio, a ogni frame si ridisegna solo la coda.
 - Canvas trasparenti vuoti nascosti (`visibility: hidden`) per non pesare sul compositore.
 - **Indice spaziale a più livelli** (celle 512·8^l): ogni elemento sta nel livello adatto alla sua grandezza. Con lo zoom adattivo i tratti sono enormi in coordinate del foglio: con una griglia unica la nota reale impiegava 57 s ad aprirsi.
-- Banco di prova: la nota reale dell'utente (2255 tratti, 165k punti, foglio 80 000 × 42 000) su schermo 1920×1200 al 250%. Gli script Playwright vanno lanciati con `serviceWorkers: 'block'`, altrimenti usano la versione in cache.
+- Banco di prova: la nota reale dell'utente (3351 tratti, 232k punti, scala adattiva ~1061) sul suo PC, schermo 1920×1080 al 125%, app installata da Chrome; in cloud si usava una copia più piccola a 1920×1200 al 250%. Gli script Playwright vanno lanciati con `serviceWorkers: 'block'`, altrimenti usano la versione in cache.
 
 ## Regole
-- **A ogni rilascio** aggiorna `VERSION` in `sw.js` (`inchiostro-vN`), altrimenti l'app installata non si aggiorna.
+- **A ogni rilascio** aggiorna `APP_VERSION` in `js/version.js` (`inchiostro-vN`): la usano il service worker (nome della cache) e l'etichetta in fondo alla barra. Altrimenti l'app installata non si aggiorna.
 - Modelli: TrOCR servito dall'app (`models/`); Whisper scaricato da Hugging Face al primo uso e tenuto nella cache del browser.
 - Il repository è pubblico: niente dati personali, percorsi locali, chiavi o note dell'utente (i file `.note` di prova restano fuori).
 
