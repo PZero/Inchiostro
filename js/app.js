@@ -551,7 +551,7 @@ const A = (() => {
         for (const [x, y] of cs) { ui.beginPath(); ui.rect(x - 6, y - 6, 12, 12); ui.fill(); ui.stroke(); }
         ui.beginPath(); ui.arc(rot[0], rot[1], 7, 0, Math.PI * 2); ui.fill(); ui.stroke();
         // testo: maniglie ai lati per cambiare la larghezza delle righe
-        if (widthItem()) for (const [x, y] of widthHandlesS(cs)) { ui.beginPath(); ui.roundRect(x - 4, y - 12, 8, 24, 4); ui.fill(); ui.stroke(); }
+        if (widthItem()) widthHandlesS(cs).forEach(([x, y], i) => { ui.beginPath(); i < 2 ? ui.roundRect(x - 4, y - 12, 8, 24, 4) : ui.roundRect(x - 12, y - 4, 24, 8, 4); ui.fill(); ui.stroke(); });
       }
     }
     const f = S.frames.find(x => x.id === S.selFrame);
@@ -1102,7 +1102,24 @@ const A = (() => {
     const it = S.byId.get([...S.sel][0]);
     return it && it.type === 'text' && !it.locked && Math.abs(Math.sin(it.rot || 0)) < 1e-3 ? it : null;
   }
-  function widthHandlesS(cs) { return [[(cs[0][0] + cs[3][0]) / 2, (cs[0][1] + cs[3][1]) / 2], [(cs[1][0] + cs[2][0]) / 2, (cs[1][1] + cs[2][1]) / 2]]; }
+  // centri dei lati: sinistro, destro (larghezza), alto, basso (altezza)
+  const midS = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  function widthHandlesS(cs) { return [midS(cs[0], cs[3]), midS(cs[1], cs[2]), midS(cs[0], cs[1]), midS(cs[3], cs[2])]; }
+  // altezza voluta → la larghezza più stretta in cui il testo sta in quel numero di righe
+  function fitHeight(it, hgt, bottom) {
+    const flat = s => String(s).replace(/\s+/g, ' ').trim();
+    const src = it.raw && flat(it.raw) === flat(it.text) ? it.raw : it.text;
+    const lh = it.size * 1.3, n = Math.max(1, Math.floor((hgt + lh * 0.5) / lh));
+    let lo = it.size * 3, hi = Math.max(lo, ...String(src).split('\n').map(p => R.measure(p, it.size).w)) + 1;
+    if (wrapText(src, it.size, hi).split('\n').length > n) return reflowText(it, hi);
+    for (let k = 0; k < 18 && hi - lo > 1 / S.view.z; k++) {
+      const mid = (lo + hi) / 2;
+      if (wrapText(src, it.size, mid).split('\n').length <= n) hi = mid; else lo = mid;
+    }
+    const o = reflowText(it, hi);
+    if (bottom !== undefined) { o.y = bottom - o.h; finish(o); }
+    return o;
+  }
   function reflowText(it, maxW, right) {
     // testo dettato: si riparte dal testo originale; testo scritto a mano: i ritorni a capo restano paragrafi
     const flat = s => String(s).replace(/\s+/g, ' ').trim();
@@ -1120,6 +1137,7 @@ const A = (() => {
     if (widthItem()) {
       const wh = widthHandlesS(cs);
       for (let i = 0; i < 2; i++) if (Math.abs(sx - wh[i][0]) < 14 && Math.abs(sy - wh[i][1]) < 22) return { h: 'width', i };
+      for (let i = 2; i < 4; i++) if (Math.abs(sx - wh[i][0]) < 22 && Math.abs(sy - wh[i][1]) < 14) return { h: 'height', i };
     }
     const xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
     if (sx > Math.min(...xs) - 8 && sx < Math.max(...xs) + 8 && sy > Math.min(...ys) - 8 && sy < Math.max(...ys) + 8) return { h: 'move' };
@@ -1142,6 +1160,14 @@ const A = (() => {
       S.prev.ghost = a.ghost; need(6);
       return;
     }
+    if (a.h === 'height') {
+      const it = S.byId.get([...S.sel][0]); if (!it) return;
+      const bottom = it.y + it.h, hgt = Math.max(it.size * 1.3, a.i === 3 ? wy - it.y : bottom - wy);
+      const n = Math.max(1, Math.floor((hgt + it.size * 0.65) / (it.size * 1.3)));
+      if (!a.ghost || a.lines !== n) { a.lines = n; a.ghost = fitHeight(it, hgt, a.i === 2 ? bottom : undefined); }
+      S.prev.ghost = a.ghost; need(6);
+      return;
+    }
     if (a.h === 'move') t = { ...G.IDT, dx: wx - a.sw[0], dy: wy - a.sw[1] };
     else if (a.h === 'scale') {
       const cs = [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]], an = cs[(a.i + 2) % 4], c0 = cs[a.i];
@@ -1160,7 +1186,7 @@ const A = (() => {
   function endSel(a) {
     const t = a.t, idt = Math.abs(t.dx) + Math.abs(t.dy) < 0.5 / S.view.z && Math.abs(t.s - 1) < 1e-3 && Math.abs(t.a) < 1e-3;
     S.prev = null;
-    if (a.h === 'width') { if (a.ghost) edit([{ id: a.ghost.id, a: a.ghost }]); }
+    if (a.h === 'width' || a.h === 'height') { if (a.ghost) edit([{ id: a.ghost.id, a: a.ghost }]); }
     else if (!idt) edit([...S.sel].map(id => ({ id, a: G.xform(S.byId.get(id), t) })));
     A.onSel(); need(7);
   }

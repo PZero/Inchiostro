@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: maniglie anche in alto e in basso sul testo: si sceglie l'altezza e le righe si allargano o si stringono per starci, caratteri invariati (v25)
 - app: maniglie ai lati di un testo selezionato per cambiare la larghezza delle righe senza cambiare la grandezza dei caratteri; ingrandendo dagli angoli anche la larghezza delle righe cresce (prima il testo dettato diventava una colonna stretta) (v24)
 - app: il microfono della barra è un interruttore (un tocco avvia, un altro ferma) e mentre si detta non compare il pannello, solo il riquadro nella nota; tenuto premuto apre il pannello; se il riquadro è fuori schermo torna in vista all'avvio (v23)
 - app: il pannello della dettatura non ripete più il testo (si vede solo nel riquadro della nota) ed è più piccolo; se il riquadro è fuori dallo schermo, «Porta qui il riquadro» lo riporta nella vista (v22)

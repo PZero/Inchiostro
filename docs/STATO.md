@@ -1,12 +1,12 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v24`, pubblicata)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v25`, pubblicata)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
 
 ## Fatto
-- Testo: maniglie ai lati per cambiare la larghezza delle righe (v24).
+- Testo: maniglie ai lati per la larghezza delle righe (v24), in alto e in basso per l'altezza (v25: si cerca la larghezza più stretta che sta in quelle righe).
 - Strumenti: penna con pressione, pennarello, evidenziatore, gomma (tratto e precisa), lazo, testo, cornici/pagine, secchiello, forme intelligenti, preferiti.
 - Foglio infinito, minimappa, zoom adattivo, carta e pattern, tema scuro.
 - Libreria dei fogli (Ctrl+O) con quaderni, ricerca e anteprime.
@@ -40,4 +40,4 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 ## In pausa
 - Artefatto Claude con la prima versione (non aggiornato).
 
-Ultimo rilascio: v24 (maniglie laterali per la larghezza del testo), 10 dicembre 2026; CHANGELOG aggiornato. Da verificare sul PC dell'utente: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero, v24 con la penna. Il popup «Meeting detected / Start Notetaker» è di un altro programma (rileva il microfono usato da Chrome), non di Inchiostro. Proposta in sospeso: testo incollato da Wispr sempre nel riquadro della dettatura, anche a pannello chiuso. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).
+Ultimo rilascio: v25 (maniglie del testo anche in alto e in basso), 10 dicembre 2026; CHANGELOG aggiornato. L'utente conferma che le maniglie laterali (v24) funzionano. Da verificare: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero, v25. Visto nel testo dell'utente: Whisper che ripete «è una cosa che» molte volte; possibile filtro anti-ripetizioni se succede spesso. Il popup «Meeting detected / Start Notetaker» è di un altro programma (rileva il microfono usato da Chrome), non di Inchiostro. Proposta in sospeso: testo incollato da Wispr sempre nel riquadro della dettatura, anche a pannello chiuso. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).
