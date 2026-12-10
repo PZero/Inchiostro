@@ -18,7 +18,7 @@ const D = (() => {
       <button class="ib" id="dClose" title="Chiudi (il testo resta nella nota)"><svg><use href="#i-x"/></svg></button></div>
     <div id="dText" class="dtext" aria-live="polite"></div>
     <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto"><svg><use href="#i-mic"/></svg></button>
-      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
+      <div class="dstat"><span id="dStat">Pronto</span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> o il microfono con la penna mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
       <div id="dMeter" class="dmeter"><i></i></div></div>`;
   document.body.appendChild(el);
   const tEl = $('#dText'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
@@ -41,6 +41,7 @@ const D = (() => {
       + (pending ? ` <span class="int">…</span>` : '');
     tEl.scrollTop = tEl.scrollHeight;
     micEl.classList.toggle('on', listening);
+    const bd = document.getElementById('bDict'); if (bd) bd.classList.toggle('on', listening);
     placeBox();
   }
 
@@ -70,8 +71,8 @@ const D = (() => {
      dettatura (S.doc.dictId, salvato con la nota): tutto il testo dettato si aggiunge lì, anche dopo
      aver chiuso il pannello o riaperto l'app. Se quel testo viene cancellato, ne nasce uno nuovo. */
   const stage = document.getElementById('stage');
-  let hoverAt = null;
-  stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') hoverAt = [e.clientX, e.clientY]; }, { passive: true });
+  let hoverAt = null, lastAt = null; // lastAt resta anche quando la penna va sulla barra (pulsante del microfono)
+  stage.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') hoverAt = lastAt = [e.clientX, e.clientY]; }, { passive: true });
   stage.addEventListener('pointerleave', () => { hoverAt = null; });
   const box = document.createElement('div');
   box.id = 'dbox'; box.hidden = true;
@@ -82,7 +83,8 @@ const D = (() => {
   function ensureSpot() {
     if (spot()) return;
     const [W, H] = A.viewSize();
-    const [sx, sy] = hoverAt && hoverAt[0] > 70 && hoverAt[1] > 60 ? hoverAt : [Math.max(80, W / 2 - 280), H * 0.22];
+    const at = hoverAt || lastAt;
+    const [sx, sy] = at && at[0] > 70 && at[1] > 60 ? at : [Math.max(80, W / 2 - 280), H * 0.22];
     const [x, y] = A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
     pend = { doc: S.doc.id, x, y };
   }
@@ -335,6 +337,36 @@ const D = (() => {
     if (ptt) { ptt = false; stop(); }
   }, true);
   addEventListener('blur', () => { disarm(); if (ptt) { ptt = false; stop(); } });
+
+  /* lo stesso con la penna: tenendo premuto il microfono (nella barra o nel pannello) si parla,
+     sollevando si ferma. Un tocco breve fa quello di sempre (apre/chiude il pannello, avvia/ferma). */
+  const HOLD_MS = 250;
+  let hold = null, noClick = 0;
+  const micAt = e => e.target.closest && e.target.closest('#bDict, #dMic');
+  document.addEventListener('pointerdown', e => {
+    const b = micAt(e);
+    if (!b || e.button > 0 || listening || hold) return;
+    const id = e.pointerId;
+    hold = { id, b, on: false, t: setTimeout(() => {
+      hold.on = true;
+      try { b.setPointerCapture(id); } catch (_) { }
+      start();
+    }, HOLD_MS) };
+  }, true);
+  const holdEnd = e => {
+    if (!hold || e.pointerId !== hold.id) return;
+    clearTimeout(hold.t);
+    if (hold.on) { noClick = performance.now() + 500; stop(); }
+    hold = null;
+  };
+  // la barra che scorre manda pointerleave al pulsante: prima che parta, è un trascinamento e non una pressione
+  document.addEventListener('pointerleave', e => { if (hold && !hold.on && e.pointerId === hold.id && (e.target === hold.b || (!e.isTrusted && micAt(e) === hold.b))) { clearTimeout(hold.t); hold = null; } }, true);
+  // mentre si parla la penna può scivolare: la barra non deve scorrere
+  document.addEventListener('pointermove', e => { if (hold && hold.on && e.pointerId === hold.id) e.stopPropagation(); }, true);
+  document.addEventListener('pointerup', holdEnd, true);
+  document.addEventListener('pointercancel', holdEnd, true);
+  document.addEventListener('click', e => { if (micAt(e) && performance.now() < noClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', e => { if (micAt(e)) e.preventDefault(); }, true);
 
   // Programmi di dettatura esterni (es. Wispr Flow) scrivono incollando il testo: con il pannello
   // aperto il testo incollato finisce nel riquadro della dettatura e non in un testo nuovo.

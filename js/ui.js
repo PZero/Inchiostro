@@ -29,7 +29,7 @@
   const tools = $('#tools');
   function buildTools() {
     tools.innerHTML = TOOLS.map(t => `<button class="ib tool" data-tool="${t.id}" title="${t.name} (${t.key})">${ic(t.id === 'hl' ? 'hl' : t.id)}<i class="dot" hidden></i></button>`).join('')
-      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: racconta gli appunti a voce (tieni premuto Ctrl+Shift)">${ic('mic')}</button>`
+      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: tieni premuto qui con la penna (o Ctrl+Shift) mentre parli; tocca per aprire il pannello">${ic('mic')}</button>`
       + `<i class="sep"></i><div id="sizes" class="sizes keep"></div>`
       + `<i class="sep"></i><div id="favs" style="display:contents"></div>`
       + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`

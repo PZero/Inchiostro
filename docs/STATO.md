@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v20`, pubblicata)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v21`, pubblicata)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -15,7 +15,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - Zoom massimo mai sotto 100× la scala base (v12); zoom minimo che lascia sempre vedere tutta la nota (v20). Versione in fondo alla barra e service worker con `cache: 'reload'` (v13).
 - Barra compatta, corta, che si trascina e si lancia con la penna, con inerzia e «tac» audio (v14-v15).
 - **Dettatura** (v16-v19):
-  - Ctrl+Shift tenuti (parte dopo 180 ms); microfono nella barra e nel pannello.
+  - Ctrl+Shift tenuti (parte dopo 180 ms), oppure microfono tenuto premuto con la penna (250 ms, v21); tocco breve sul microfono apre/chiude il pannello.
   - **Un solo riquadro per nota** (`S.doc.dictId`, salvato con la nota), trascinabile, nato dove si trova la penna; ogni dettato si aggiunge lì, anche dopo chiusura del pannello o riapertura dell'app.
   - Whisper offline: in automatico prova large-v3-turbo sulla GPU; se trascrive più lento di 1,5× il parlato passa per sempre a small sul processore (`dictAuto`). Sulla GPU integrata AMD dell'utente il turbo impiegava 27 s per 10 s di parlato e il disegno scendeva a ~4 fps; small su CPU: 15 s, disegno fluido. Scelta manuale «Small sul processore» nelle impostazioni.
   - Con il pannello aperto, il testo incollato (Wispr Flow scrive incollando) va nel riquadro invece di creare un testo nuovo (v19).
@@ -38,4 +38,4 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 ## In pausa
 - Artefatto Claude con la prima versione (non aggiornato).
 
-Ultimo rilascio: v20 (zoom minimo), 10 dicembre 2026; CHANGELOG aggiornato.
+Ultimo rilascio: v21 (dettatura tenendo premuto il microfono con la penna), 10 dicembre 2026; CHANGELOG aggiornato. Da verificare sul PC dell'utente: v20 (zoom minimo sulla nota reale) e v21 (penna e microfono veri).
