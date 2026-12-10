@@ -48,12 +48,36 @@ const R = (() => {
     let e = imgs.get(it.id);
     if (!e || e.src !== it.src) {
       const im = new Image();
-      e = { src: it.src, im, ok: false };
-      im.onload = () => { e.ok = true; onImg(); };
+      e = { src: it.src, im, ok: false, lv: null };
+      im.onload = () => { e.ok = true; onImg(it); };
       im.src = it.src;
       imgs.set(it.id, e);
     }
     return e;
+  }
+  /* Versioni ridotte (mipmap) e versioni scure di ogni immagine, calcolate una volta sola:
+     ridimensionare una pagina da 2600 px o applicarle un filtro a ogni disegno è costosissimo. */
+  function imgLevel(e, px, dark) {
+    if (!e.lv) {
+      e.lv = [{ c: e.im, w: e.im.naturalWidth, h: e.im.naturalHeight }];
+      e.dk = [];
+    }
+    const L = e.lv;
+    while (L[L.length - 1].w / 2 >= Math.max(px, 48)) {
+      const p = L[L.length - 1], w = Math.max(1, Math.round(p.w / 2)), h = Math.max(1, Math.round(p.h / 2));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(p.c, 0, 0, w, h);
+      L.push({ c, w, h });
+    }
+    let i = L.length - 1;
+    while (i > 0 && L[i].w < px) i--;
+    if (!dark) return L[i].c;
+    if (!e.dk[i]) {
+      const p = L[i], c = document.createElement('canvas'); c.width = p.w; c.height = p.h;
+      const x = c.getContext('2d'); x.filter = 'invert(0.88) hue-rotate(180deg)'; x.drawImage(p.c, 0, 0);
+      e.dk[i] = c;
+    }
+    return e.dk[i];
   }
 
   function drawPaper(ctx, v, W, H, doc, dark, frames, opt = {}) {
@@ -135,9 +159,8 @@ const R = (() => {
     } else if (it.type === 'image') {
       const e = img(it);
       if (e.ok) {
-        if (o.dark && it.pdf) ctx.filter = 'invert(0.88) hue-rotate(180deg)';
-        ctx.drawImage(e.im, -it.w / 2, -it.h / 2, it.w, it.h);
-        ctx.filter = 'none';
+        const t = ctx.getTransform(), px = it.w * Math.hypot(t.a, t.b);
+        ctx.drawImage(imgLevel(e, px, !!(o.dark && it.pdf)), -it.w / 2, -it.h / 2, it.w, it.h);
       } else {
         ctx.fillStyle = 'rgba(128,128,128,.15)'; ctx.fillRect(-it.w / 2, -it.h / 2, it.w, it.h);
       }

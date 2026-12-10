@@ -199,7 +199,7 @@ const A = (() => {
     viewMoved();
   }
   function pan(dx, dy) { S.view.x += dx; S.view.y += dy; viewMoved(); }
-  function viewMoved() { cancelAnimationFrame(anim); anim = 0; need(7); viewChanged(); }
+  function viewMoved() { cancelAnimationFrame(anim); anim = 0; need(24); viewChanged(); }
   function animateTo(t, ms = 380) {
     cancelAnimationFrame(anim);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
@@ -211,7 +211,7 @@ const A = (() => {
       const z = Math.exp(Math.log(f.z) + (Math.log(t.z) - Math.log(f.z)) * e);
       const cx = fcx + (tcx - fcx) * e, cy = fcy + (tcy - fcy) * e;
       S.view = { x: W / 2 - cx * z, y: H / 2 - cy * z, z };
-      need(7);
+      need(k < 1 ? 24 : 7);
       if (k < 1) anim = requestAnimationFrame(step); else { anim = 0; viewChanged(); }
     };
     anim = requestAnimationFrame(step);
@@ -241,13 +241,37 @@ const A = (() => {
   /* ---------- rendering ---------- */
   let raf = 0, needF = 0, miniT = 0;
   function need(f) { needF |= f; if (!raf) raf = requestAnimationFrame(frame); }
+  /* Durante pan e zoom non si ridipinge nulla: i canvas già disegnati vengono spostati e scalati
+     con una trasformazione CSS (lavoro della scheda grafica, quasi gratis). Il ridisegno vero avviene
+     quando il gesto si ferma o quando resterebbe scoperta troppa parte dello schermo. */
+  const cvs = [cInk, cLive, cUI], rv = [null, null, null];
+  let settleT = 0;
+  function cssView(i) {
+    const r = rv[i], v = S.view, c = cvs[i];
+    if (!r || (r.x === v.x && r.y === v.y && r.z === v.z)) { if (c.style.transform) c.style.transform = ''; return; }
+    const s = v.z / r.z;
+    c.style.transform = `translate(${v.x - r.x * s}px,${v.y - r.y * s}px) scale(${s})`;
+  }
+  function cssOk() {
+    const r = rv[0], v = S.view;
+    if (!r) return false;
+    const s = v.z / r.z; if (s < 0.6 || s > 1.7) return false;
+    const tx = v.x - r.x * s, ty = v.y - r.y * s;
+    const ix = Math.max(0, Math.min(W, tx + W * s) - Math.max(0, tx)), iy = Math.max(0, Math.min(H, ty + H * s) - Math.max(0, ty));
+    return ix * iy > W * H * 0.8; // al massimo un quinto di schermo scoperto
+  }
   function frame() {
-    raf = 0; const f = needF; needF = 0;
+    raf = 0; let f = needF; needF = 0;
     if (!S.doc) return;
-    if (f & 1) drawInk();
-    if (f & 2) drawLive();
-    if (f & 4) drawUI();
-    if (f & 5) A.onView();
+    if (f & 16) {
+      if (!(f & 1) && cssOk()) { clearTimeout(settleT); settleT = setTimeout(() => need(7), 140); }
+      else f |= 7;
+    }
+    if (f & 1) { drawInk(); rv[0] = { ...S.view }; }
+    if (f & 2) { drawLive(); rv[1] = { ...S.view }; }
+    if (f & 4) { drawUI(); rv[2] = { ...S.view }; }
+    for (let i = 0; i < 3; i++) cssView(i);
+    if (f & 21) A.onView();
     if ((f & 8 || f & 1) && S.set.mini) { clearTimeout(miniT); miniT = setTimeout(drawMini, 60); }
   }
   function resize() {
@@ -308,7 +332,7 @@ const A = (() => {
     const c = t.cv.getContext('2d');
     c.setTransform(L.k, 0, 0, L.k, -i * TS, -j * TS);
     R.drawItems(c, list, { dark: paperDark(), z: L.z });
-    for (const it of list) tWork += it.pts ? it.pts.length / 3 : 50;
+    for (const it of list) tWork += it.pts ? it.pts.length / 3 : it.type === "image" ? 12000 : 50;
   }
   // una sola ricerca nell'indice per tutte le tessere da disegnare, poi ogni elemento va nelle sue
   function buckets(todo) {
@@ -348,6 +372,7 @@ const A = (() => {
     const dk = darkUI(), pd = paperDark(), v = S.view, t0 = now();
     ink.setTransform(DPR, 0, 0, DPR, 0, 0);
     R.drawPaper(ink, v, W, H, S.doc, dk, S.frames);
+    const bg = R.PAPER[R.paperKey(S.doc, dk)]; if (stage.style.background !== bg) stage.style.background = bg;
     ink.setTransform(1, 0, 0, 1, 0, 0);
     const key = S.doc.id + '|' + pd + '|' + DPR;
     if (key !== tcKey) { tcReset(); tcKey = key; }
@@ -361,12 +386,6 @@ const A = (() => {
     }
     if (!TC || TC.z !== v.z) {
       const r = TC ? v.z / TC.z : 0;
-      // zoom in corso e scala ancora ragionevole: si mostrano le tessere scalate e si aspetta
-      if (TC && t0 - zT < 140 && r > 0.55 && r < 1.8) {
-        blitLevel(TC);
-        clearTimeout(zTimer); zTimer = setTimeout(() => need(1), 150);
-        return overlay();
-      }
       if (TOLD) tcFree(TOLD);
       TOLD = TC; TC = tcLevel(v.z); TC.skip = skip;
     }
@@ -445,10 +464,14 @@ const A = (() => {
     const l = (n - 1) * 3; tail.push(a.pts[l], a.pts[l + 1], a.pts[l + 2]);
     R.drawItem(live, liveItem(a, tail, false), o);
   }
+  let liveEmpty = false, uiEmpty = false;
   function drawLive() {
+    const pd = paperDark(), a = S.act;
+    const busy = (S.prev && S.prev.ids.size) || (a && a.kind === 'draw' && a.pts.length);
+    if (!busy && liveEmpty) return;
+    liveEmpty = !busy; cLive.style.visibility = busy ? '' : 'hidden'; // livello vuoto: il compositore lo salta
     live.setTransform(DPR, 0, 0, DPR, 0, 0);
     live.clearRect(0, 0, W, H);
-    const pd = paperDark(), a = S.act;
     if (S.prev && S.prev.ids.size) {
       worldT(live);
       const t = S.prev.t, c = Math.cos(t.a) * t.s, s = Math.sin(t.a) * t.s;
@@ -474,9 +497,12 @@ const A = (() => {
     });
   }
   function drawUI() {
+    const a = S.act, hv0 = P.hover;
+    const busy = a || S.sel.size || S.selFrame || (hv0 && (S.tool === 'eraser' || hv0.eraser));
+    if (!busy && uiEmpty) return;
+    uiEmpty = !busy; cUI.style.visibility = busy ? '' : 'hidden';
     ui.setTransform(DPR, 0, 0, DPR, 0, 0);
     ui.clearRect(0, 0, W, H);
-    const a = S.act;
     ui.lineWidth = 1.5;
     if (a && a.kind === 'lasso' && a.pts.length > 1) {
       ui.setLineDash([6, 5]); ui.strokeStyle = ACCENT; ui.fillStyle = 'rgba(47,91,234,.07)';
@@ -566,7 +592,9 @@ const A = (() => {
   const P = { touches: new Map(), ignored: new Set(), g: null, penNear: false, lastPen: -1e9, hover: null, space: false, lastLabel: null };
   function penBusy() {
     const t = now();
-    return (S.act && S.act.pType === 'pen') || (P.penNear && t - P.lastPen < 2500) || t - P.lastPen < S.set.palmMs;
+    // penna che scrive, appena sollevata, o in hover attivo (gli eventi di hover arrivano di continuo:
+    // se tacciono da mezzo secondo la penna è lontana, anche se Windows non l'ha segnalato)
+    return (S.act && S.act.pType === 'pen') || t - P.lastPen < S.set.palmMs || (P.penNear && t - P.lastPen < 450);
   }
   function startAct(e, o) {
     S.act = { ...o, id: e.pointerId, pType: e.pointerType, lx: e.clientX, ly: e.clientY };
@@ -599,6 +627,12 @@ const A = (() => {
     const t = e.pointerType;
     if (t === 'pen') { P.lastPen = now(); if (!e.buttons) P.penNear = true; }
     if (t === 'touch' && P.touches.has(e.pointerId)) { touchMove(e); return; }
+    // dito scartato mentre la penna era vicina: se la penna se n'è andata ed è un polpastrello
+    // (non un palmo, che ha un'area di contatto grande), il gesto riparte da qui
+    if (t === 'touch' && P.ignored.has(e.pointerId)) {
+      if (!penBusy() && !(e.width > 40 || e.height > 40)) { P.ignored.delete(e.pointerId); touchDown(e); }
+      return;
+    }
     if (t !== 'touch') {
       P.hover = { x: e.clientX, y: e.clientY, eraser: t === 'pen' && (e.buttons & 32) };
       if ((S.tool === 'eraser' || S.act) && !S.act?.kind?.startsWith('pan')) need(4);
@@ -1224,7 +1258,7 @@ const A = (() => {
   addEventListener('resize', resize);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => need(15));
   new MutationObserver(() => need(15)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  R.onImg = () => { tcReset(); need(1); };
+  R.onImg = it => { const cur = S.byId.get(it.id); tcInval(cur ? cur.bb : it.bb); need(1); };
   resize();
 
   return {

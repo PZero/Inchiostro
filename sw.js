@@ -1,7 +1,7 @@
 /* Service Worker: offline-first. Aggiorna VERSION a ogni rilascio.
    Il modello di riconoscimento (models/) e il runtime WASM (vendor/transformers/) non sono
    precaricati: vengono messi in cache al primo uso (o con Impostazioni > Scarica ora). */
-const VERSION = 'inchiostro-v8';
+const VERSION = 'inchiostro-v9';
 const MODELS = 'inchiostro-models'; // cache persistente: non si svuota agli aggiornamenti
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
