@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v17`)
+Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v18`)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -19,6 +19,7 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 - **v14**: barra compatta (pulsanti 38 px) che si trascina e si lancia con la penna, con inerzia e «tac» audio (Web Audio, disattivabile).
 - **v15**: barra corta (max 420 px verticale, 560 px orizzontale) con sfumature sui bordi dove ci sono strumenti nascosti: nella v14 la barra compatta entrava tutta nello schermo e non c'era niente da scorrere.
 - **v16**: dettatura con Ctrl+Shift tenuti (parte dopo 180 ms se non arriva un altro tasto); riquadro tratteggiato dove si trova la penna, trascinabile, che accoglie tutta la dettatura finché non si chiede un nuovo blocco.
+- **v18**: la lentezza durante la dettatura era Whisper large-v3-turbo sulla GPU integrata AMD (27 s per 10 s di parlato, pan a 200-250 ms per fotogramma). In automatico si passa a small sul processore (15 s, pan a 17 ms); small su GPU dà testo ripetuto.
 - **v17**: un solo riquadro di dettatura per nota (`S.doc.dictId`, salvato con la nota). Prima chiudere il pannello (anche col microfono della barra, che apre e chiude) faceva dimenticare il riquadro.
 
 ## Banco di prova sul PC dell'utente

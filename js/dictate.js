@@ -193,11 +193,17 @@ const D = (() => {
     return wk;
   }
   let wInfo = null;
+  // In automatico: se il modello grande sulla scheda grafica trascrive più lento di 1,5 volte il parlato
+  // (es. grafica integrata AMD: 27 s per 10 s), occupa la GPU e il disegno va a scatti. Si passa allora
+  // per sempre al modello small sul processore, che lascia libera la grafica.
+  let autoM = null;
+  Store.kvGet('dictAuto').then(v => { if (v) autoM = v; }).catch(() => { });
+  const modelFor = () => { const m = S.set.dictModel || 'auto'; return m === 'auto' ? autoM || 'auto' : m; };
   function wCall(msg) {
     return new Promise((res, rej) => {
       const id = ++wSeq;
-      wCb.set(id, m => m.type === 'done' ? res(m.text) : rej(new Error(m.message)));
-      worker().postMessage({ id, model: S.set.dictModel || 'auto', ...msg });
+      wCb.set(id, m => m.type === 'done' ? res(m) : rej(new Error(m.message)));
+      worker().postMessage({ id, model: modelFor(), ...msg });
     });
   }
   // allucinazioni tipiche di Whisper sul silenzio
@@ -208,7 +214,12 @@ const D = (() => {
     queue = queue.then(async () => {
       try {
         const t0 = performance.now();
-        let text = await wCall({ kind: 'run', audio, lang: 'italian' });
+        const r = await wCall({ kind: 'run', audio, lang: 'italian' });
+        let text = r.text;
+        if (modelFor() === 'auto' && wInfo && wInfo.device === 'webgpu' && r.ms > audio.length / 16 * 1.5) {
+          autoM = 'small-cpu'; Store.kvSet('dictAuto', autoM); wCall({ kind: 'load' }).catch(() => { });
+          A.toast('La scheda grafica è lenta per il modello grande: passo al modello small sul processore, il disegno resta fluido');
+        }
         wReady = true; Store.kvSet('dictReady', true);
         text = text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').trim();
         if (text && !JUNK.test(text) && !/sottotitoli (a cura|creati)/i.test(text)) addPhrase(text);

@@ -26,9 +26,13 @@ async function hasGPU() {
 async function load(model) {
   if (pipe && cur === model) return pipe;
   pipe = null; cur = model;
-  const ad = await hasGPU();
-  let key = model === 'auto' ? (ad && ad.features.has('shader-f16') ? 'turbo' : 'small') : model;
+  // "small-cpu": modello small sul processore, lascia libera la scheda grafica per il disegno
+  const cpu = model.endsWith('-cpu');
+  let ad = cpu ? null : await hasGPU();
+  let key = model === 'auto' ? (ad && ad.features.has('shader-f16') ? 'turbo' : 'small') : model.replace('-cpu', '');
   if (key === 'turbo' && !(ad && ad.features.has('shader-f16'))) key = 'small';
+  // small su GPU senza shader-f16 dà testo ripetuto («gli gli gli…»): in automatico va sul processore
+  if (key === 'small' && model === 'auto') ad = null;
   const m = MODELS[key], device = ad && m.webgpu ? 'webgpu' : 'wasm';
   postMessage({ type: 'info', model: key, device });
   pipe = pipeline('automatic-speech-recognition', m.id, {
@@ -49,11 +53,12 @@ onmessage = async e => {
   try {
     const p = await load(model || 'auto');
     if (kind === 'load') { postMessage({ id, type: 'done', text: '' }); return; }
+    const t0 = performance.now();
     const r = await p(audio, {
       language: lang || 'italian', task: 'transcribe',
       chunk_length_s: 30, stride_length_s: 5
     });
-    postMessage({ id, type: 'done', text: ((r && r.text) || '').trim() });
+    postMessage({ id, type: 'done', text: ((r && r.text) || '').trim(), ms: performance.now() - t0 });
   } catch (err) {
     postMessage({ id, type: 'error', message: String((err && err.message) || err) });
   }
