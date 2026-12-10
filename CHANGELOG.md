@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 10/12/2026
+- app: il microfono della barra è un interruttore (un tocco avvia, un altro ferma) e mentre si detta non compare il pannello, solo il riquadro nella nota; tenuto premuto apre il pannello; se il riquadro è fuori schermo torna in vista all'avvio (v23)
 - app: il pannello della dettatura non ripete più il testo (si vede solo nel riquadro della nota) ed è più piccolo; se il riquadro è fuori dallo schermo, «Porta qui il riquadro» lo riporta nella vista (v22)
 - app: dettatura tenendo premuto con la penna il microfono (nella barra o nel pannello), come Ctrl+Shift: utile con il PC girato a tavoletta, senza tastiera; il tocco breve apre e chiude il pannello come prima (v21)
 - app: lo zoom minimo permette sempre di vedere tutta la nota; dopo aver scritto molto ingranditi ci si fermava allo 0,5% della nuova scala adattiva (v20)

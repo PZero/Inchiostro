@@ -17,8 +17,8 @@ const D = (() => {
   el.innerHTML = `<div class="dh"><b>Dettatura</b><span id="dEng" class="dEng"></span><span style="flex:1"></span>
       <button class="dhere" id="dHere" hidden title="Il riquadro della dettatura è fuori dallo schermo: portalo qui">Porta qui il riquadro</button>
       <button class="ib" id="dClose" title="Chiudi (il testo resta nella nota)"><svg><use href="#i-x"/></svg></button></div>
-    <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto (tieni premuto con la penna per parlare)"><svg><use href="#i-mic"/></svg></button>
-      <div class="dstat"><span id="dStat">Pronto</span><span id="dLive" class="dlive" aria-live="polite" hidden></span><small>Tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> o il microfono con la penna mentre parli, oppure tocca il microfono. Tutto il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
+    <div class="df"><button id="dMic" class="dmic" title="Avvia / ferma l'ascolto"><svg><use href="#i-mic"/></svg></button>
+      <div class="dstat"><span id="dStat">Pronto</span><span id="dLive" class="dlive" aria-live="polite" hidden></span><small>Tocca il microfono della barra per iniziare e di nuovo per fermare, oppure tieni premuti <kbd>Ctrl</kbd>+<kbd>Shift</kbd> mentre parli. Il testo va nel riquadro tratteggiato della nota: trascinalo dove vuoi</small></div>
       <div id="dMeter" class="dmeter"><i></i></div></div>`;
   document.body.appendChild(el);
   const liveEl = $('#dLive'), hereEl = $('#dHere'), stEl = $('#dStat'), micEl = $('#dMic'), meter = $('#dMeter i');
@@ -92,15 +92,19 @@ const D = (() => {
     return A.toW(Math.min(sx, W - 120), Math.min(sy, H - 80));
   }
   let dragging = null;
-  function placeBox() {
-    const sp = spot();
-    if (el.hidden || !sp) { box.hidden = true; hereEl.hidden = true; return; }
+  function boxGeom() {
+    const sp = spot(); if (!sp) return null;
     const it = cur(), z = S.view.z;
     const w = Math.max(160, (it ? it.w * z : 0)), h = Math.max(34, it ? it.h * z : S.opts.text.size * 1.3);
-    const x = sp.x, y = sp.y;
-    const [sx, sy] = A.toS(x, y);
-    const [VW, VH] = A.viewSize();
-    hereEl.hidden = !(sx + w < 0 || sy + h < 0 || sx > VW || sy > VH);
+    const [sx, sy] = A.toS(sp.x, sp.y), [VW, VH] = A.viewSize();
+    return { it, w, h, sx, sy, off: sx + w < 0 || sy + h < 0 || sx > VW || sy > VH };
+  }
+  // il riquadro si vede a pannello aperto e durante la dettatura (anche col pannello chiuso)
+  function placeBox() {
+    const g = boxGeom();
+    if (!g || (el.hidden && !listening && !pending)) { box.hidden = true; hereEl.hidden = true; return; }
+    const { it, w, h, sx, sy } = g;
+    hereEl.hidden = !g.off;
     box.hidden = false;
     box.classList.toggle('empty', !it);
     box.classList.toggle('on', listening || pending > 0);
@@ -132,13 +136,14 @@ const D = (() => {
     placeBox();
   };
   // riquadro fuori dallo schermo: lo si porta dove si trovava la penna (o in alto nella vista), stesso oggetto
-  hereEl.onclick = () => {
+  hereEl.onclick = () => bringHere();
+  function bringHere() {
     if (!spot()) return;
     const [x, y] = freshSpot(), it = cur();
     if (it) { const n = A.finish({ ...it, x, y }); A.edit([{ id: n.id, a: n }]); }
     else if (pend) { pend.x = x; pend.y = y; }
     placeBox();
-  };
+  }
   box.addEventListener('pointerup', dropBox);
   box.addEventListener('pointercancel', dropBox);
   // il riquadro segue la vista (pan, zoom) e le modifiche (annulla, lazo)
@@ -314,8 +319,10 @@ const D = (() => {
   }
   async function start() {
     if (listening) return;
-    if (el.hidden) open();
+    // il pannello non si apre: mentre si parla resta solo il riquadro nella nota.
+    // Se il riquadro è fuori dallo schermo lo si porta dove si trova la penna, per vedere il testo.
     ensureSpot();
+    const g = boxGeom(); if (g && g.off) bringHere();
     listening = true; render(); setStat('Ascolto…');
     try { engine = pickEngine(); showEngine(); await engine.start(); }
     catch (e) {
@@ -351,40 +358,28 @@ const D = (() => {
   }, true);
   addEventListener('blur', () => { disarm(); if (ptt) { ptt = false; stop(); } });
 
-  /* lo stesso con la penna: tenendo premuto il microfono (nella barra o nel pannello) si parla,
-     sollevando si ferma. Un tocco breve fa quello di sempre (apre/chiude il pannello, avvia/ferma). */
-  const HOLD_MS = 250;
+  /* microfono della barra come interruttore: un tocco avvia la dettatura, un altro la ferma (senza pannello).
+     Tenuto premuto (600 ms) apre o chiude il pannello: motore, stato, «Porta qui il riquadro». */
+  const HOLD_MS = 600;
   let hold = null, noClick = 0;
-  const micAt = e => e.target.closest && e.target.closest('#bDict, #dMic');
+  const micAt = e => e.target.closest && e.target.closest('#bDict');
+  function toggleListen() { if (performance.now() < noClick) return; listening ? stop() : start(); }
   document.addEventListener('pointerdown', e => {
     const b = micAt(e);
-    if (!b || e.button > 0 || listening || hold) return;
-    const id = e.pointerId;
-    hold = { id, b, on: false, t: setTimeout(() => {
-      hold.on = true;
-      try { b.setPointerCapture(id); } catch (_) { }
-      start();
-    }, HOLD_MS) };
+    if (!b || e.button > 0 || hold) return;
+    hold = { id: e.pointerId, b, t: setTimeout(() => { hold = null; noClick = performance.now() + 800; toggle(); }, HOLD_MS) };
   }, true);
-  const holdEnd = e => {
-    if (!hold || e.pointerId !== hold.id) return;
-    clearTimeout(hold.t);
-    if (hold.on) { noClick = performance.now() + 500; stop(); }
-    hold = null;
-  };
-  // la barra che scorre manda pointerleave al pulsante: prima che parta, è un trascinamento e non una pressione
-  document.addEventListener('pointerleave', e => { if (hold && !hold.on && e.pointerId === hold.id && (e.target === hold.b || (!e.isTrusted && micAt(e) === hold.b))) { clearTimeout(hold.t); hold = null; } }, true);
-  // mentre si parla la penna può scivolare: la barra non deve scorrere
-  document.addEventListener('pointermove', e => { if (hold && hold.on && e.pointerId === hold.id) e.stopPropagation(); }, true);
+  const holdEnd = e => { if (hold && e.pointerId === hold.id) { clearTimeout(hold.t); hold = null; } };
+  // la barra che scorre manda pointerleave al pulsante: è un trascinamento, non una pressione lunga
+  document.addEventListener('pointerleave', e => { if (hold && e.pointerId === hold.id && (e.target === hold.b || (!e.isTrusted && micAt(e) === hold.b))) holdEnd(e); }, true);
   document.addEventListener('pointerup', holdEnd, true);
   document.addEventListener('pointercancel', holdEnd, true);
-  document.addEventListener('click', e => { if (micAt(e) && performance.now() < noClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   document.addEventListener('contextmenu', e => { if (micAt(e)) e.preventDefault(); }, true);
 
   // Programmi di dettatura esterni (es. Wispr Flow) scrivono incollando il testo: con il pannello
-  // aperto il testo incollato finisce nel riquadro della dettatura e non in un testo nuovo.
-  A.pasteText = txt => { if (el.hidden) return false; addPhrase(txt); return true; };
+  // aperto (o durante la dettatura) il testo incollato finisce nel riquadro della dettatura.
+  A.pasteText = txt => { if (el.hidden && !listening) return false; addPhrase(txt); return true; };
   Store.kvGet('dictReady').then(v => { if (v) wReady = true; }).catch(() => { });
-  return { open, close, toggle, start, stop, preload, get ready() { return wReady; }, get info() { return wInfo; }, _add: addPhrase, _transcribe: transcribe };
+  return { open, close, toggle, toggleListen, start, stop, preload, get listening() { return listening; }, get ready() { return wReady; }, get info() { return wInfo; }, _add: addPhrase, _transcribe: transcribe };
 })();
 window.D = D;
