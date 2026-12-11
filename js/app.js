@@ -11,7 +11,7 @@ const A = (() => {
 
   const DEF = {
     curve: 'linear', minW: 0.45, stab: 25, palmMs: 150, oneFinger: 'pan', fingerDraw: false, tapGestures: true,
-    barrel: 'eraser', wheel: 'zoom', adaptive: true, dictEngine: 'auto', dictModel: 'auto', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false, tick: true
+    barrel: 'eraser', wheel: 'zoom', adaptive: true, dictEngine: 'auto', dictModel: 'auto', dictThreads: '2', shapes: true, holdMs: 400, dock: 'left', mini: true, collapsed: false, tick: true
   };
   const S = {
     doc: null, byId: new Map(), grid: new Map(), glv: [], frames: [], view: { x: 0, y: 0, z: 1 },

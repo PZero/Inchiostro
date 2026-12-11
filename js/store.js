@@ -70,10 +70,12 @@ const Store = (() => {
     if (mem) {
       mem.docs.delete(id);
       for (const [k, r] of mem.items) if (r.doc === id) mem.items.delete(k);
+      for (const k of [...mem.kv.keys()]) if (String(k).startsWith('audio|' + id + '|')) mem.kv.delete(k);
       return;
     }
-    return tx(['items', 'docs'], 'readwrite', t => {
+    return tx(['items', 'docs', 'kv'], 'readwrite', t => {
       t.objectStore('docs').delete(id);
+      t.objectStore('kv').delete(IDBKeyRange.bound('audio|' + id + '|', 'audio|' + id + '|\uffff')); // e le sue note vocali
       const c = t.objectStore('items').index('doc').openKeyCursor(IDBKeyRange.only(id));
       c.onsuccess = () => { const cur = c.result; if (cur) { t.objectStore('items').delete(cur.primaryKey); cur.continue(); } };
     });
@@ -86,5 +88,21 @@ const Store = (() => {
     if (mem) { mem.kv.set(k, v); return; }
     try { await tx(['kv'], 'readwrite', t => { t.objectStore('kv').put(v, k); }); } catch (e) { /* es. handle non clonabile */ }
   }
-  return { init, listDocs, getDoc, putDoc, loadItems, save, deleteDoc, kvGet, kvSet, get persistent() { return !mem; } };
+  /* note vocali: nel negozio kv con chiave «audio|<foglio>|<id>» (niente modifica dello schema del database).
+     Record: { id, doc, at (ms), dur (s), mime, size, blob } — l'audio resta un Blob, letto solo quando si ascolta */
+  const aKey = (doc, id) => 'audio|' + doc + '|' + id;
+  const aRange = doc => IDBKeyRange.bound('audio|' + doc + '|', 'audio|' + doc + '|\uffff');
+  async function audioList(doc) {
+    if (mem) return [...mem.kv].filter(([k]) => k.startsWith('audio|' + doc + '|')).map(([, v]) => v);
+    return tx(['kv'], 'readonly', t => rq(t.objectStore('kv').getAll(aRange(doc))));
+  }
+  async function audioPut(rec) {
+    if (mem) { mem.kv.set(aKey(rec.doc, rec.id), rec); return; }
+    return tx(['kv'], 'readwrite', t => { t.objectStore('kv').put(rec, aKey(rec.doc, rec.id)); });
+  }
+  async function audioDel(doc, id) {
+    if (mem) { mem.kv.delete(aKey(doc, id)); return; }
+    return tx(['kv'], 'readwrite', t => { t.objectStore('kv').delete(aKey(doc, id)); });
+  }
+  return { init, listDocs, audioList, audioPut, audioDel, getDoc, putDoc, loadItems, save, deleteDoc, kvGet, kvSet, get persistent() { return !mem; } };
 })();

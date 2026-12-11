@@ -29,7 +29,7 @@
   const tools = $('#tools');
   function buildTools() {
     tools.innerHTML = TOOLS.map(t => `<button class="ib tool" data-tool="${t.id}" title="${t.name} (${t.key})">${ic(t.id === 'hl' ? 'hl' : t.id)}<i class="dot" hidden></i></button>`).join('')
-      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: tocca per iniziare, tocca di nuovo per fermare (o tieni premuti Ctrl+Shift). Tieni premuto il pulsante per il pannello">${ic('mic')}</button>`
+      + `<i class="sep"></i><button class="ib" id="bImg" title="Inserisci immagine o PDF">${ic('image')}</button><button class="ib" id="bDict" title="Dettatura: tocca per iniziare, tocca di nuovo per fermare (o tieni premuti Ctrl+Shift). Tieni premuto il pulsante per il pannello">${ic('mic')}</button><button class="ib" id="bVoice" title="Note vocali: registra i tuoi pensieri e riascoltali">${ic('rec')}</button>`
       + `<i class="sep"></i><div id="sizes" class="sizes keep"></div>`
       + `<i class="sep"></i><div id="favs" style="display:contents"></div>`
       + `<i class="sep"></i><button class="ib keep" id="bCollapse" title="Riduci la barra (modalità focus)">${ic('chev')}</button>`
@@ -40,6 +40,7 @@
     }));
     $('#bImg').onclick = () => $('#fImg').click();
     $('#bDict').onclick = () => window.D && D.toggleListen();
+    $('#bVoice').onclick = () => window.V && V.toggle();
     $('#bCollapse').onclick = () => { S.set.collapsed = !S.set.collapsed; saveSettings(); applyDock(); };
     renderFavs();
   }
@@ -427,6 +428,7 @@
     form.onsubmit = e => { e.preventDefault(); const v = {}; fields.forEach(f => v[f.k] = form.elements[f.k].value); closeModal(); ok(v); };
     setTimeout(() => { const i = form.querySelector('input'); i.focus(); i.select(); }, 30);
   }
+  A.confirmBox = (...a) => confirmBox(...a);
   function confirmBox(t, msg, acts) {
     const c = openModal(`<h2>${esc(t)}</h2><p>${esc(msg)}</p><div class="foot"><button class="btn" data-x>Annulla</button>${acts.map((a, i) => `<button class="btn ${a[2] || 'primary'}" data-i="${i}">${esc(a[0])}</button>`).join('')}</div>`);
     c.querySelector('[data-x]').onclick = closeModal;
@@ -562,6 +564,7 @@
       <h3>Dettatura</h3>
       <div class="row"><span>Motore<small>Whisper lavora sul PC e mette la punteggiatura; il riconoscimento di Chrome/Edge mostra il testo mentre parli ma richiede la rete</small></span>${sel('dictEngine', [['auto', 'Automatico'], ['whisper', 'Whisper (offline)'], ['web', 'Chrome/Edge (online)']])}</div>
       <div class="row"><span>Modello Whisper<small>Turbo: qualità massima ma solo con una scheda grafica veloce, altrimenti il disegno va a scatti (~560 MB). Small sul processore: un po' più lento, il disegno resta fluido (~250 MB). Automatico: prova Turbo e passa a Small se è lento</small></span>${sel('dictModel', [['auto', 'Automatico'], ['turbo', 'Large v3 Turbo (scheda grafica)'], ['small-cpu', 'Small sul processore'], ['small', 'Small (scheda grafica)']])}</div>
+      <div class="row"><span>Core del processore per Whisper<small>Più core trascrivono più in fretta ma tolgono forza al disegno. Sul Ryzen 7 4700U, 13 s di parlato: 17 s con 1 core, 11,5 s con 2, 8 s con 4 (con scatti del disegno). Vale dalla prossima frase</small></span>${sel('dictThreads', [['1', '1'], ['2', '2 (consigliato)'], ['4', '4']])}</div>
       <div class="row"><span>Modello vocale offline<small id="dictState">${window.D && D.ready ? 'Pronto: funziona anche senza rete' : 'Si scarica una volta sola da Hugging Face'}</small></span><button class="btn" id="dictGet">${window.D && D.ready ? 'Verifica' : 'Scarica ora'}</button></div>
       <h3>Scorciatoie</h3>
       <div class="keys"><kbd>Ctrl+Z / Ctrl+Y</kbd><span>Annulla / Ripeti</span><kbd>Ctrl+S</kbd><span>Salva su file .note</span><kbd>Spazio + trascina</kbd><span>Sposta il foglio</span><kbd>1–8</kbd><span>Penna, pennarello, evidenziatore, gomma, lazo, testo, cornice, secchiello</span><kbd>[ ]</kbd><span>Spessore − / +</span><kbd>Ctrl+C / X / V / D</kbd><span>Copia, taglia, incolla, duplica</span><kbd>G</kbd><span>Crea pagina dalla selezione</span><kbd>Ctrl+0 / Ctrl+1</kbd><span>Zoom 100% / adatta</span><kbd>Ctrl+E · Ctrl+O</kbd><span>Esporta · Libreria</span><kbd>Ctrl+Shift (tieni premuti)</kbd><span>Dettatura: parla mentre li tieni premuti</span></div>

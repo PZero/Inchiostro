@@ -6,7 +6,7 @@ const VERSION = APP_VERSION;
 const MODELS = 'inchiostro-models'; // cache persistente: non si svuota agli aggiornamenti
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/version.js', 'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js', 'js/dictate.js', 'js/stt-worker.js',
+  'js/version.js', 'js/geom.js', 'js/store.js', 'js/render.js', 'js/app.js', 'js/ui.js', 'js/htr-worker.js', 'js/dictate.js', 'js/voice.js', 'js/stt-worker.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'vendor/jspdf.umd.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'
 ];

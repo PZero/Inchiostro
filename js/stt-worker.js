@@ -11,8 +11,10 @@ env.allowLocalModels = false;
 env.useBrowserCache = true;
 env.backends.onnx.wasm.wasmPaths = base + 'vendor/transformers/';
 // Più core del processore solo se la pagina è isolata (SharedArrayBuffer, intestazioni messe dal service worker).
-// Misura sul PC dell'utente (8 core, whisper-small): 13 s di parlato in 19 s con 1 core, 10 s con 4, 10 s con 6
-env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) : 1;
+// Ryzen 7 4700U (8 core, grafica integrata): 13,3 s di parlato in 17 s con 1 core, 11,5 s con 2, 8 s con 4,
+// ma con 4 il disegno si blocca anche per un secondo. Il numero arriva dalle impostazioni (?t=), di base 2
+const TQ = +new URL(import.meta.url).searchParams.get('t') || 2;
+env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(TQ, (navigator.hardwareConcurrency || 4) - 1)) : 1;
 
 const MODELS = {
   turbo: { id: 'onnx-community/whisper-large-v3-turbo', webgpu: { encoder_model: 'q4f16', decoder_model_merged: 'q4f16' } },

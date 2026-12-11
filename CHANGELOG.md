@@ -1,6 +1,9 @@
 # Changelog – Inchiostro
 
 ## 11/12/2026
+- app: pulsante «Note vocali» nella barra: registri pensieri legati al foglio, li vedi in elenco con data, ora e durata, li riascolti, scarichi (.webm) o elimini; salvate nel database dell'app sul disco, anche durante la registrazione (v27)
+- app: dettatura offline su 2 core invece di 4 (con 4 il disegno si bloccava); mentre si scrive con la penna la frase successiva aspetta; nelle impostazioni si sceglie 1, 2 o 4 core (v27)
+- app: corretto: dopo aver modificato il testo dettato, una nuova dettatura apriva un secondo riquadro; ora la modifica aperta si salva e il testo resta nello stesso riquadro (v27)
 - app: dettatura offline circa due volte più veloce: Whisper usa 4 core del processore invece di uno (13 s di parlato trascritti in 10 s invece di 19 s); vale dalla seconda apertura dopo l'aggiornamento (v26)
 - app: sul riquadro della dettatura due pulsanti: matita per correggere il testo (le righe vanno a capo da sole) e copia di tutto il testo negli appunti; il riquadro resta visibile finita la dettatura, finché non si torna a scrivere, e ricompare selezionando il testo dettato (v26)
 

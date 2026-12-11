@@ -181,9 +181,13 @@ const D = (() => {
   // il riquadro segue la vista (pan, zoom) e le modifiche (annulla, lazo)
   for (const k of ['onView', 'onState', 'onSel']) { const prev = A[k]; A[k] = (...a) => { if (prev) prev(...a); placeBox(); }; }
 
+  // durante la modifica il testo è tolto dalla nota (torna alla fine): prima si chiude la modifica,
+  // altrimenti il riquadro non trova il suo testo e ne nascerebbe un secondo
+  function endEdit() { if (S.textEd) A.commitText(); }
   function addPhrase(p) {
     p = tidy(p);
     if (!p || !S.doc) return;
+    endEdit();
     let it = cur();
     if (!it) {
       ensureSpot();
@@ -232,9 +236,14 @@ const D = (() => {
   /* ---------- motore: Whisper nel browser (offline) ---------- */
   let wk = null, wSeq = 0, wReady = false;
   const wCb = new Map();
+  let wkT = '';
   function worker() {
+    const t = String(S.set.dictThreads || '2');
+    // cambiato il numero di core nelle impostazioni: nuovo worker (il modello si ricarica dalla cache)
+    if (wk && wkT !== t && !wCb.size) { wk.terminate(); wk = null; }
     if (wk) return wk;
-    wk = new Worker('js/stt-worker.js', { type: 'module' });
+    wkT = t;
+    wk = new Worker('js/stt-worker.js?t=' + t, { type: 'module' });
     wk.onmessage = e => {
       const m = e.data;
       if (m.type === 'progress') { setStat(`Scarico il modello vocale: ${Math.round(m.loaded / m.total * 100)}% (una sola volta)`); return; }
@@ -261,10 +270,19 @@ const D = (() => {
   // allucinazioni tipiche di Whisper sul silenzio
   const JUNK = /^(sottotitoli|grazie (per|a tutti)|amara\.org|\[.*\]|\(.*\)|musica|♪|\.+)$/i;
   let queue = Promise.resolve();
+  // penna (o dito, mouse) appoggiata sul foglio, e momento in cui si è alzata
+  let downN = 0, upAt = 0;
+  stage.addEventListener('pointerdown', () => { downN++; }, true);
+  for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, () => { if (downN) { downN = 0; upAt = performance.now(); } }, true);
+  async function penIdle() {
+    const t0 = performance.now();
+    while ((downN || performance.now() - upAt < 500) && performance.now() - t0 < 15000) await new Promise(r => setTimeout(r, 120));
+  }
   function transcribe(audio) {
     pending++; render();
     queue = queue.then(async () => {
       try {
+        await penIdle(); // mentre si scrive la frase aspetta: il disegno ha la precedenza
         const t0 = performance.now();
         const r = await wCall({ kind: 'run', audio, lang: 'italian' });
         let text = r.text;
@@ -351,6 +369,7 @@ const D = (() => {
   }
   async function start() {
     if (listening) return;
+    endEdit();
     // il pannello non si apre: mentre si parla resta solo il riquadro nella nota.
     // Se il riquadro è fuori dallo schermo lo si porta dove si trova la penna, per vedere il testo.
     ensureSpot();
