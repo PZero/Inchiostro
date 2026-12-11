@@ -18,12 +18,23 @@ const V = (() => {
   el.innerHTML = `<div class="vh"><b>Note vocali</b><span id="vDoc" class="vdoc"></span><span style="flex:1"></span>
       <button class="ib" id="vClose" title="Chiudi (la registrazione continua)"><svg><use href="#i-x"/></svg></button></div>
     <div class="vrec"><button id="vRec" class="vbtn"><i></i><span>Registra</span></button>
-      <span id="vTime" class="vtime"></span><div id="vMeter" class="dmeter"><i></i></div></div>
+      <span id="vTime" class="vtime"></span><div id="vMeter" class="dmeter"><i></i></div>
+      <button class="btn" id="vCopyAll" title="Copia in un solo testo tutte le trascrizioni del foglio, dalla più vecchia alla più recente">Copia tutto</button></div>
     <div id="vList" class="vlist"></div>
     <small class="vinfo">Salvate sul disco di questo PC, nel database dell'app, insieme al foglio (WebM/Opus, circa 14 MB l'ora). Con <b>Scarica</b> ottieni il file .webm.</small>`;
   document.body.appendChild(el);
   const recB = $('#vRec'), timeEl = $('#vTime'), listEl = $('#vList'), meter = $('#vMeter i');
   $('#vClose').onclick = () => close();
+  // tutte le trascrizioni del foglio in un solo testo, in ordine cronologico, ognuna con data e ora
+  $('#vCopyAll').onclick = async () => {
+    if (!S.doc) return;
+    const list = (await Store.audioList(S.doc.id)).sort((a, b) => a.at - b.at);
+    const texts = await Store.audioTexts(S.doc.id);
+    const parts = list.map(r => ({ r, t: texts.get(r.id) })).filter(x => x.t && x.t.text).map(x => `[${fmtAt(x.r.at)}]\n${x.t.text}`);
+    if (!parts.length) { A.toast('Nessuna trascrizione ancora pronta in questo foglio'); return; }
+    const missing = list.length - parts.length;
+    await copyText(parts.join('\n\n'), `Copiate ${parts.length} trascrizioni` + (missing ? ` (${missing} non ancora pronte)` : ''));
+  };
 
   let rec = null; // registrazione in corso: { mr, stream, ctx, chunks, id, doc, at, t0, timer, lastSave }
   const urls = [];
@@ -86,11 +97,11 @@ const V = (() => {
     const st = tState.get(r.id);
     return `<div class="vstate">${st === 'work' ? '<i class="vspin"></i> Trascrivo…' : st === 'err' ? 'Trascrizione non riuscita (riprovo alla prossima apertura)' : 'In coda per la trascrizione'}</div>`;
   }
-  async function copyText(txt) {
+  async function copyText(txt, msg) {
     let ok = false;
     try { await navigator.clipboard.writeText(txt); ok = true; } catch (_) { }
     if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (_) { } ta.remove(); }
-    A.toast(ok ? 'Testo della nota copiato negli appunti' : 'Non riesco a copiare negli appunti');
+    A.toast(ok ? (msg || 'Testo della nota copiato negli appunti') : 'Non riesco a copiare negli appunti');
   }
 
   /* ---------- trascrizione in sottofondo ---------- */

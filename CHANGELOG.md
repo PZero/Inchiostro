@@ -1,6 +1,7 @@
 # Changelog – Inchiostro
 
 ## 11/12/2026
+- app: «Copia tutto» nel pannello delle note vocali: tutte le trascrizioni del foglio negli appunti in un solo testo, dalla più vecchia alla più recente, ognuna con data e ora (v29)
 - app: le note vocali si trascrivono da sole in sottofondo, una alla volta dalla più vecchia, con Whisper su un solo core: la registrazione in corso non perde nulla e il PC resta libero; testo sotto ogni nota con «Copia testo»; disattivabile nelle impostazioni (v28)
 - app: nuova icona (pennino nero e oro su carta crema); barra degli strumenti un po' più lunga (470 px, 610 px se orizzontale) perché il pulsante delle note vocali restava nascosto (v28)
 - repo: README riscritto con tutte le funzionalità
