@@ -92,17 +92,38 @@ const Store = (() => {
      Record: { id, doc, at (ms), dur (s), mime, size, blob } — l'audio resta un Blob, letto solo quando si ascolta */
   const aKey = (doc, id) => 'audio|' + doc + '|' + id;
   const aRange = doc => IDBKeyRange.bound('audio|' + doc + '|', 'audio|' + doc + '|\uffff');
+  // le trascrizioni stanno accanto, con chiave «audio|<foglio>|<id>|t» (così l'audio non si riscrive)
+  const isAudio = v => v && v.blob;
   async function audioList(doc) {
-    if (mem) return [...mem.kv].filter(([k]) => k.startsWith('audio|' + doc + '|')).map(([, v]) => v);
-    return tx(['kv'], 'readonly', t => rq(t.objectStore('kv').getAll(aRange(doc))));
+    const all = mem ? [...mem.kv].filter(([k]) => String(k).startsWith('audio|' + doc + '|')).map(([, v]) => v)
+      : await tx(['kv'], 'readonly', t => rq(t.objectStore('kv').getAll(aRange(doc))));
+    return all.filter(isAudio);
+  }
+  // tutte le note vocali di tutti i fogli, senza aprire l'audio (per la coda di trascrizione)
+  async function audioListAll() {
+    const all = mem ? [...mem.kv].filter(([k]) => String(k).startsWith('audio|')).map(([, v]) => v)
+      : await tx(['kv'], 'readonly', t => rq(t.objectStore('kv').getAll(IDBKeyRange.bound('audio|', 'audio|\uffff'))));
+    return all.filter(isAudio);
+  }
+  async function audioTextGet(doc, id) { return kvGet(aKey(doc, id) + '|t'); }
+  async function audioTextPut(doc, id, v) { return kvSet(aKey(doc, id) + '|t', v); }
+  async function audioTexts(doc) {
+    const out = new Map();
+    const rows = mem ? [...mem.kv].filter(([k]) => String(k).startsWith('audio|' + doc + '|') && String(k).endsWith('|t'))
+      : await tx(['kv'], 'readonly', t => new Promise(res => {
+        const acc = [], c = t.objectStore('kv').openCursor(aRange(doc));
+        c.onsuccess = () => { const cur = c.result; if (!cur) return res(acc); if (String(cur.key).endsWith('|t')) acc.push([cur.key, cur.value]); cur.continue(); };
+      }));
+    for (const [k, v] of rows) out.set(String(k).split('|')[2], v);
+    return out;
   }
   async function audioPut(rec) {
     if (mem) { mem.kv.set(aKey(rec.doc, rec.id), rec); return; }
     return tx(['kv'], 'readwrite', t => { t.objectStore('kv').put(rec, aKey(rec.doc, rec.id)); });
   }
   async function audioDel(doc, id) {
-    if (mem) { mem.kv.delete(aKey(doc, id)); return; }
-    return tx(['kv'], 'readwrite', t => { t.objectStore('kv').delete(aKey(doc, id)); });
+    if (mem) { mem.kv.delete(aKey(doc, id)); mem.kv.delete(aKey(doc, id) + '|t'); return; }
+    return tx(['kv'], 'readwrite', t => { t.objectStore('kv').delete(aKey(doc, id)); t.objectStore('kv').delete(aKey(doc, id) + '|t'); });
   }
-  return { init, listDocs, audioList, audioPut, audioDel, getDoc, putDoc, loadItems, save, deleteDoc, kvGet, kvSet, get persistent() { return !mem; } };
+  return { init, listDocs, audioList, audioListAll, audioPut, audioDel, audioTextGet, audioTextPut, audioTexts, getDoc, putDoc, loadItems, save, deleteDoc, kvGet, kvSet, get persistent() { return !mem; } };
 })();

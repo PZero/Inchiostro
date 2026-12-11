@@ -1,6 +1,9 @@
 # Changelog – Inchiostro
 
 ## 11/12/2026
+- app: le note vocali si trascrivono da sole in sottofondo, una alla volta dalla più vecchia, con Whisper su un solo core: la registrazione in corso non perde nulla e il PC resta libero; testo sotto ogni nota con «Copia testo»; disattivabile nelle impostazioni (v28)
+- app: nuova icona (pennino nero e oro su carta crema); barra degli strumenti un po' più lunga (470 px, 610 px se orizzontale) perché il pulsante delle note vocali restava nascosto (v28)
+- repo: README riscritto con tutte le funzionalità
 - app: pulsante «Note vocali» nella barra: registri pensieri legati al foglio, li vedi in elenco con data, ora e durata, li riascolti, scarichi (.webm) o elimini; salvate nel database dell'app sul disco, anche durante la registrazione (v27)
 - app: dettatura offline su 2 core invece di 4 (con 4 il disegno si bloccava); mentre si scrive con la penna la frase successiva aspetta; nelle impostazioni si sceglie 1, 2 o 4 core (v27)
 - app: corretto: dopo aver modificato il testo dettato, una nuova dettatura apriva un secondo riquadro; ora la modifica aperta si salva e il testo resta nello stesso riquadro (v27)

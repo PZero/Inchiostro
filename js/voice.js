@@ -6,7 +6,11 @@
      «audio|<foglio>|<id>»; Chrome tiene i Blob come file a parte). Salvate anche durante la registrazione
      (ogni 60 s), così una chiusura improvvisa non fa perdere tutto.
    - Ogni nota si ascolta, si scarica come file .webm (per altri programmi, es. trascrizione) o si elimina.
-   - La registrazione continua anche col pannello chiuso: il pulsante della barra resta rosso. */
+   - La registrazione continua anche col pannello chiuso: il pulsante della barra resta rosso.
+   - Trascrizione automatica in sottofondo (impostazione «voiceAuto», attiva di base): una nota alla volta,
+     dalla più vecchia, con Whisper small su UN solo core del processore, in un worker separato da quello della
+     dettatura. Non tocca la registrazione (il codificatore è del browser, fuori dalla pagina) e lascia liberi gli
+     altri core per disegno e sistema. Il testo si salva a parte (chiave «…|t»): l'audio non si riscrive. */
 const V = (() => {
   const $ = s => document.querySelector(s), S = A.S;
   const el = document.createElement('div');
@@ -24,7 +28,7 @@ const V = (() => {
   let rec = null; // registrazione in corso: { mr, stream, ctx, chunks, id, doc, at, t0, timer, lastSave }
   const urls = [];
 
-  function open() { el.hidden = false; render(); }
+  function open() { el.hidden = false; render(); pump(); }
   function close() { el.hidden = true; clearUrls(); listEl.innerHTML = ''; }
   function toggle() { el.hidden ? open() : close(); }
   function clearUrls() { while (urls.length) URL.revokeObjectURL(urls.pop()); }
@@ -45,6 +49,9 @@ const V = (() => {
     try { list = await Store.audioList(docId); } catch (e) { A.toast('Non riesco a leggere le note vocali: ' + e.message); }
     if (el.hidden || !S.doc || S.doc.id !== docId) return;
     list.sort((a, b) => b.at - a.at);
+    let texts = new Map();
+    try { texts = await Store.audioTexts(docId); } catch (_) { }
+    if (el.hidden || !S.doc || S.doc.id !== docId) return;
     clearUrls();
     if (!list.length) { listEl.innerHTML = '<p class="vempty">Nessuna nota vocale in questo foglio. Premi <b>Registra</b> e parla.</p>'; return; }
     listEl.innerHTML = list.map(r => {
@@ -52,7 +59,8 @@ const V = (() => {
       return `<div class="vitem${live ? ' live' : ''}" data-id="${esc(r.id)}">
         <div class="vmeta"><b>${esc(fmtAt(r.at))}</b><span>${live ? 'in registrazione…' : fmtDur(r.dur) + ' · ' + fmtSize(r.size || (r.blob && r.blob.size) || 0)}</span></div>
         ${live ? '' : `<audio controls preload="none"></audio>
-        <div class="vacts"><button class="btn" data-a="dl" title="Scarica il file .webm">Scarica</button><button class="btn danger" data-a="del" title="Elimina la nota vocale">Elimina</button></div>`}</div>`;
+        ${txtHtml(r, texts.get(r.id))}
+        <div class="vacts">${texts.get(r.id) && texts.get(r.id).text ? '<button class="btn" data-a="cp" title="Copia il testo trascritto">Copia testo</button>' : ''}<button class="btn" data-a="dl" title="Scarica il file .webm">Scarica</button><button class="btn danger" data-a="del" title="Elimina la nota vocale">Elimina</button></div>`}</div>`;
     }).join('');
     for (const r of list) {
       const row = listEl.querySelector(`[data-id="${CSS.escape(r.id)}"]`); if (!row || !r.blob) continue;
@@ -64,9 +72,70 @@ const V = (() => {
       }
       const dl = row.querySelector('[data-a="dl"]');
       if (dl) dl.onclick = () => { const u = URL.createObjectURL(r.blob), a = document.createElement('a'); a.href = u; a.download = fileName(r); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+      const cp = row.querySelector('[data-a="cp"]');
+      if (cp) cp.onclick = () => copyText((texts.get(r.id) || {}).text || '');
       const del = row.querySelector('[data-a="del"]');
       if (del) del.onclick = () => A.confirmBox('Eliminare la nota vocale?', `${fmtAt(r.at)} · ${fmtDur(r.dur)}. Non si può recuperare.`, [['Elimina', async () => { await Store.audioDel(r.doc, r.id); render(); }, 'danger']]);
     }
+  }
+
+  function txtHtml(r, t) {
+    if (t && t.text) return `<div class="vtxt">${esc(t.text)}</div>`;
+    if (t && t.empty) return '<div class="vstate">Nessuna parola riconosciuta</div>';
+    if (!S.set.voiceAuto) return '';
+    const st = tState.get(r.id);
+    return `<div class="vstate">${st === 'work' ? '<i class="vspin"></i> Trascrivo…' : st === 'err' ? 'Trascrizione non riuscita (riprovo alla prossima apertura)' : 'In coda per la trascrizione'}</div>`;
+  }
+  async function copyText(txt) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (_) { }
+    if (!ok) { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;left:-9999px;opacity:0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch (_) { } ta.remove(); }
+    A.toast(ok ? 'Testo della nota copiato negli appunti' : 'Non riesco a copiare negli appunti');
+  }
+
+  /* ---------- trascrizione in sottofondo ---------- */
+  const tState = new Map(); // id → 'work' | 'err'
+  let tw = null, tSeq = 0, tBusy = false, tIdle = 0;
+  const tCb = new Map();
+  function tWorker() {
+    clearTimeout(tIdle);
+    if (tw) return tw;
+    tw = new Worker('js/stt-worker.js?t=1', { type: 'module' }); // un solo core: il resto del PC resta libero
+    tw.onmessage = e => { const cb = tCb.get(e.data.id); if (cb) { tCb.delete(e.data.id); cb(e.data); } };
+    tw.onerror = e => { for (const cb of tCb.values()) cb({ type: 'error', message: e.message || 'worker' }); tCb.clear(); tw.terminate(); tw = null; };
+    return tw;
+  }
+  const tCall = msg => new Promise((res, rej) => { const id = ++tSeq; tCb.set(id, m => m.type === 'done' ? res(m) : rej(new Error(m.message))); tWorker().postMessage({ id, model: 'small-cpu', ...msg }); });
+  const JUNK = /^(sottotitoli|grazie (per|a tutti)|amara\.org|\[.*\]|\(.*\)|musica|♪|\.+)$/i;
+  async function pump() {
+    if (tBusy || !S.set.voiceAuto) return;
+    tBusy = true;
+    try {
+      for (;;) {
+        if (!S.set.voiceAuto) break;
+        const all = (await Store.audioListAll()).sort((a, b) => a.at - b.at);
+        let next = null;
+        for (const r of all) {
+          if ((rec && rec.id === r.id) || tState.get(r.id) === 'err') continue;
+          if (!(await Store.audioTextGet(r.doc, r.id))) { next = r; break; }
+        }
+        if (!next) break;
+        tState.set(next.id, 'work'); if (!el.hidden) render();
+        try {
+          // decodifica direttamente a 16 kHz (fuori dalla pagina), poi Whisper nel worker
+          const buf = await next.blob.arrayBuffer();
+          const pcm = (await new OfflineAudioContext(1, 1, 16000).decodeAudioData(buf)).getChannelData(0);
+          const out = await tCall({ kind: 'run', audio: pcm, lang: 'italian' });
+          const text = String(out.text || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+          await Store.audioTextPut(next.doc, next.id, JUNK.test(text) || !text ? { empty: true, at: Date.now() } : { text, at: Date.now(), model: 'whisper-small' });
+          tState.delete(next.id);
+        } catch (e) { tState.set(next.id, 'err'); }
+        if (!el.hidden) render();
+      }
+    } catch (_) { }
+    tBusy = false;
+    // modello in memoria solo finché serve: un minuto senza lavoro e il worker si chiude
+    clearTimeout(tIdle); tIdle = setTimeout(() => { if (!tBusy && tw) { tw.terminate(); tw = null; } }, 60000);
   }
 
   function paintRec() {
@@ -114,6 +183,7 @@ const V = (() => {
       try { r.ctx && r.ctx.close(); } catch (_) { }
       paintRec(); render();
       A.toast('Nota vocale salvata');
+      pump();
     };
     mr.start(1000);
     rec.timer = setInterval(paintRec, 500);
@@ -130,7 +200,9 @@ const V = (() => {
   // cambio di foglio: l'elenco segue il foglio aperto (la registrazione in corso resta in quello dove è nata)
   { const prev = A.onDoc; A.onDoc = (...a) => { if (prev) prev(...a); if (!el.hidden) render(); }; }
   addEventListener('pagehide', () => { if (rec) save(false); });
+  // all'avvio, dopo un po', le note non ancora trascritte (es. registrate prima di questa versione)
+  setTimeout(pump, 8000);
 
-  return { open, close, toggle, start, stop, get recording() { return !!rec; } };
+  return { open, close, toggle, start, stop, pump, get recording() { return !!rec; } };
 })();
 window.V = V;
