@@ -1358,7 +1358,7 @@ const A = (() => {
   resize();
 
   return {
-    S, DEF, ACCENT, U, adaptScale, need, toW, toS, edit, commit, frameEdit, undo, redo, finish, nextZ, cloneFrames,
+    S, DEF, ACCENT, U, adaptScale, need, toW, toS, edit, commit, frameEdit, undo, redo, finish, nextZ, cloneFrames, wrapText,
     saveNow, flush, openDoc, createDoc, newDocObj, setDoc, makeThumb, docRecord,
     zoomAt, setZoom, fitRect, fitContent, contentBounds, animateTo, viewSize: () => [W, H],
     selBox, selCornersS, clearSel, deleteSel, duplicateSel, copySel, cutSel, pasteInternal, recolorSel, lockSel, unlockAll, zOrderSel, selectAll, insertItems,

@@ -10,7 +10,9 @@ env.allowRemoteModels = true;
 env.allowLocalModels = false;
 env.useBrowserCache = true;
 env.backends.onnx.wasm.wasmPaths = base + 'vendor/transformers/';
-env.backends.onnx.wasm.numThreads = 1;
+// Più core del processore solo se la pagina è isolata (SharedArrayBuffer, intestazioni messe dal service worker).
+// Misura sul PC dell'utente (8 core, whisper-small): 13 s di parlato in 19 s con 1 core, 10 s con 4, 10 s con 6
+env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)) : 1;
 
 const MODELS = {
   turbo: { id: 'onnx-community/whisper-large-v3-turbo', webgpu: { encoder_model: 'q4f16', decoder_model_merged: 'q4f16' } },

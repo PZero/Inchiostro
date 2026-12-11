@@ -1,6 +1,6 @@
 # Stato del progetto – Inchiostro
 
-Aggiornato: 10 dicembre 2026 (versione app `inchiostro-v25`, pubblicata)
+Aggiornato: 11 dicembre 2026 (versione app `inchiostro-v26`, pubblicata)
 
 ## Fase attuale
 App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro concentrato sulle prestazioni con la nota reale e sulla dettatura.
@@ -20,6 +20,8 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
   - **Un solo riquadro per nota** (`S.doc.dictId`, salvato con la nota), trascinabile, nato dove si trova la penna; ogni dettato si aggiunge lì, anche dopo chiusura del pannello o riapertura dell'app.
   - Whisper offline: in automatico prova large-v3-turbo sulla GPU; se trascrive più lento di 1,5× il parlato passa per sempre a small sul processore (`dictAuto`). Sulla GPU integrata AMD dell'utente il turbo impiegava 27 s per 10 s di parlato e il disegno scendeva a ~4 fps; small su CPU: 15 s, disegno fluido. Scelta manuale «Small sul processore» nelle impostazioni.
   - Pannello compatto senza testo: il dettato si vede solo nel riquadro della nota; «Porta qui il riquadro» se è fuori schermo (v22).
+  - Whisper su 4 core del processore (v26): pagina isolata con COOP/COEP aggiunti dal service worker, attiva dalla seconda apertura. Misura: 13,3 s di parlato in 10 s (prima 19 s).
+  - Riquadro con pulsanti matita (modifica sul testo continuo, a capo automatico) e copia negli appunti (v26); resta visibile dopo la dettatura finché non si tocca il foglio, e quando il testo dettato è selezionato.
   - Con il pannello aperto, il testo incollato (Wispr Flow scrive incollando) va nel riquadro invece di creare un testo nuovo (v19).
 
 ## Banco di prova sul PC dell'utente
@@ -40,4 +42,4 @@ App pubblicata e installabile (su Chrome), in uso quotidiano dall'utente. Lavoro
 ## In pausa
 - Artefatto Claude con la prima versione (non aggiornato).
 
-Ultimo rilascio: v25 (maniglie del testo anche in alto e in basso), 10 dicembre 2026; CHANGELOG aggiornato. L'utente conferma che le maniglie laterali (v24) funzionano. Da verificare: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero, v25. Visto nel testo dell'utente: Whisper che ripete «è una cosa che» molte volte; possibile filtro anti-ripetizioni se succede spesso. Il popup «Meeting detected / Start Notetaker» è di un altro programma (rileva il microfono usato da Chrome), non di Inchiostro. Proposta in sospeso: testo incollato da Wispr sempre nel riquadro della dettatura, anche a pannello chiuso. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).
+Ultimo rilascio: v26 (dettatura su 4 core, modifica e copia del testo dettato), 11 dicembre 2026. Da verificare sul PC: v26 con microfono vero. Wispr Flow: l'utente non ha la licenza, quindi conta la dettatura di Inchiostro; alternativa online già presente: motore «Chrome/Edge (online)». L'utente conferma che le maniglie laterali (v24) funzionano. Da verificare: v20 (zoom minimo sulla nota reale), v22-v23 con microfono vero, v25. Visto nel testo dell'utente: Whisper che ripete «è una cosa che» molte volte; possibile filtro anti-ripetizioni se succede spesso. Il popup «Meeting detected / Start Notetaker» è di un altro programma (rileva il microfono usato da Chrome), non di Inchiostro. Proposta in sospeso: testo incollato da Wispr sempre nel riquadro della dettatura, anche a pannello chiuso. L'utente chiede se l'app funziona su iPad: mai provata (limiti probabili: Whisper pesante per Safari, niente sincronizzazione tra dispositivi).

@@ -18,18 +18,28 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('inchiostro-') && k !== VERSION && k !== MODELS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+/* Pagina «isolata» (intestazioni COOP/COEP aggiunte qui, GitHub Pages non permette di metterle):
+   serve a Whisper per usare più core del processore (SharedArrayBuffer). «credentialless» lascia
+   scaricare il modello da Hugging Face. Vale dalla seconda apertura, quando il service worker è attivo. */
+function coi(r) {
+  if (!r || r.status === 0 || r.type === 'opaque') return r;
+  const h = new Headers(r.headers);
+  h.set('Cross-Origin-Opener-Policy', 'same-origin');
+  h.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h });
+}
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   // pagina: rete prima (per gli aggiornamenti), cache se offline; risorse: cache prima
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put('index.html', cp)); return r; })
-      .catch(() => caches.match('index.html')));
+      .catch(() => caches.match('index.html')).then(coi));
     return;
   }
   const heavy = /\/(models|vendor\/transformers)\//.test(new URL(req.url).pathname);
   e.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(r => {
     if (r.ok && r.status === 200) { const cp = r.clone(); caches.open(heavy ? MODELS : VERSION).then(c => c.put(req, cp)); }
     return r;
-  })));
+  })).then(coi));
 });

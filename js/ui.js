@@ -319,29 +319,43 @@
     if (S.textEd) commitText();
     if (!it) A.adaptScale();
     const o = S.opts.text, ts = o.size * A.U();
-    S.textEd = it ? { it, x: it.x, y: it.y, size: it.size, color: it.color } : { it: null, x: wx, y: wy - ts * 0.6, size: ts, color: o.color };
-    ted.value = it ? it.text : '';
+    // testo con larghezza fissa (dettatura, maniglie laterali): si modifica il testo continuo,
+    // le righe vanno a capo da sole e si ricalcolano alla fine
+    const wrapW = it && it.maxW && !it.rot ? it.maxW : 0;
+    S.textEd = it ? { it, x: it.x, y: it.y, size: it.size, color: it.color, wrapW } : { it: null, x: wx, y: wy - ts * 0.6, size: ts, color: o.color };
+    ted.value = it ? (wrapW ? flowSrc(it) : it.text) : '';
+    ted.classList.toggle('wrap', !!wrapW);
     if (it) A.edit([{ id: it.id, a: null }]); // nascosto durante la modifica (ripristinato al commit)
     ted.hidden = false; placeText();
     setTimeout(() => ted.focus(), 0);
   }
   function placeText() {
     const t = S.textEd; if (!t) return;
-    const [sx, sy] = A.toS(t.x, t.y), z = S.view.z, m = R.measure(ted.value || ' ', t.size);
-    Object.assign(ted.style, { left: sx + 'px', top: sy + 'px', fontSize: t.size * z + 'px', color: R.adapt(t.color, A.paperDark()), width: (m.w + t.size) * z + 'px', height: m.h * z + 'px' });
+    const [sx, sy] = A.toS(t.x, t.y), z = S.view.z;
+    const m = R.measure(t.wrapW ? A.wrapText(ted.value || ' ', t.size, t.wrapW) || ' ' : ted.value || ' ', t.size);
+    const w = t.wrapW ? Math.max(m.w, t.wrapW) + t.size * 0.5 : m.w + t.size;
+    Object.assign(ted.style, { left: sx + 'px', top: sy + 'px', fontSize: t.size * z + 'px', color: R.adapt(t.color, A.paperDark()), width: w * z + 'px', height: (m.h + (t.wrapW ? t.size * 1.3 : 0)) * z + 'px' });
   }
+  // testo continuo di un testo a capo automatico: quello dettato se il testo non è stato cambiato a mano
+  function flowSrc(it) {
+    const flat = s => String(s).replace(/\s+/g, ' ').trim();
+    return it.raw && flat(it.raw) === flat(it.text) ? it.raw : String(it.text || '').replace(/[ \t]*\n[ \t]*/g, ' ');
+  }
+  A.flowSrc = flowSrc;
   function commitText() {
     const t = S.textEd; if (!t) return;
     S.textEd = null;
-    const txt = ted.value.replace(/\s+$/, '');
+    const src = ted.value.replace(/\s+$/, '');
     hideText();
     if (t.it) { A.undo(); S.redo.length = 0; }
-    if (!txt) { if (t.it) A.edit([{ id: t.it.id, a: null }]); return; }
+    if (!src) { if (t.it) A.edit([{ id: t.it.id, a: null }]); return; }
+    const txt = t.wrapW ? A.wrapText(src, t.size, t.wrapW) : src;
     const m = R.measure(txt, t.size);
     const base = t.it ? { ...t.it } : { id: G.uid(), type: 'text', z: A.nextZ(), rot: 0, color: t.color, size: t.size };
     if (t.it && t.it.text === txt) return;
     const cx = base.x !== undefined ? base.x + base.w / 2 : null;
     Object.assign(base, { text: txt, w: m.w, h: m.h, x: t.x, y: t.y });
+    if (t.wrapW) base.raw = src;
     if (t.it && t.it.rot) { base.x = cx - m.w / 2; base.y = t.it.y + t.it.h / 2 - m.h / 2; }
     A.edit([{ id: base.id, a: A.finish(base) }]);
   }

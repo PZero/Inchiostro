@@ -73,8 +73,36 @@ const D = (() => {
   stage.addEventListener('pointerleave', () => { hoverAt = null; });
   const box = document.createElement('div');
   box.id = 'dbox'; box.hidden = true;
-  box.innerHTML = '<span class="dgrip">✥ Dettatura · trascina</span><span class="dph">Parla…</span>';
+  box.innerHTML = `<div class="dgrip"><span>✥ Dettatura · trascina</span>
+      <button id="dEdit" title="Modifica il testo dettato"><svg><use href="#i-edit"/></svg></button>
+      <button id="dCopy" title="Copia tutto il testo dettato negli appunti"><svg><use href="#i-copy"/></svg></button></div><span class="dph">Parla…</span>`;
   document.body.appendChild(box);
+  const editB = box.querySelector('#dEdit'), copyB = box.querySelector('#dCopy');
+  // i pulsanti non avviano il trascinamento del riquadro
+  for (const b of [editB, copyB]) b.addEventListener('pointerdown', e => e.stopPropagation());
+  editB.onclick = () => {
+    const it = cur(); if (!it) return;
+    if (listening) stop();
+    keep = false; box.hidden = true;
+    A.clearSel(); A.openText(it);
+  };
+  copyB.onclick = async () => {
+    const it = cur(); if (!it) return;
+    const txt = A.flowSrc ? A.flowSrc(it) : it.text;
+    let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch (_) { }
+    if (!ok) { // ripiego: copia classica da un campo di testo nascosto
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand('copy'); } catch (_) { }
+      ta.remove();
+    }
+    A.toast(ok ? 'Testo della dettatura copiato negli appunti' : 'Non riesco a copiare negli appunti');
+  };
+  // finita la dettatura il riquadro (con i pulsanti) resta finché non si torna a scrivere sul foglio
+  let keep = false;
+  stage.addEventListener('pointerdown', () => { if (keep) { keep = false; placeBox(); } });
   const cur = () => { const id = S.doc && S.doc.dictId; return (id && S.byId.get(id)) || null; };
   const spot = () => cur() || (pend && S.doc && pend.doc === S.doc.id ? pend : null);
   function ensureSpot() {
@@ -102,8 +130,12 @@ const D = (() => {
   // il riquadro si vede a pannello aperto e durante la dettatura (anche col pannello chiuso)
   function placeBox() {
     const g = boxGeom();
-    if (!g || (el.hidden && !listening && !pending)) { box.hidden = true; hereEl.hidden = true; return; }
+    const selected = g && g.it && S.sel.size === 1 && S.sel.has(g.it.id);
+    if (!g || S.textEd || (el.hidden && !listening && !pending && !keep && !selected)) { box.hidden = true; hereEl.hidden = true; return; }
     const { it, w, h, sx, sy } = g;
+    editB.disabled = copyB.disabled = !it;
+    // mostrato solo perché il testo è selezionato: lascia passare penna e dita alle maniglie della selezione
+    box.classList.toggle('pass', el.hidden && !listening && !pending && !keep);
     hereEl.hidden = !g.off;
     box.hidden = false;
     box.classList.toggle('empty', !it);
@@ -147,7 +179,7 @@ const D = (() => {
   box.addEventListener('pointerup', dropBox);
   box.addEventListener('pointercancel', dropBox);
   // il riquadro segue la vista (pan, zoom) e le modifiche (annulla, lazo)
-  for (const k of ['onView', 'onState']) { const prev = A[k]; A[k] = (...a) => { if (prev) prev(...a); placeBox(); }; }
+  for (const k of ['onView', 'onState', 'onSel']) { const prev = A[k]; A[k] = (...a) => { if (prev) prev(...a); placeBox(); }; }
 
   function addPhrase(p) {
     p = tidy(p);
@@ -323,7 +355,7 @@ const D = (() => {
     // Se il riquadro è fuori dallo schermo lo si porta dove si trova la penna, per vedere il testo.
     ensureSpot();
     const g = boxGeom(); if (g && g.off) bringHere();
-    listening = true; render(); setStat('Ascolto…');
+    listening = true; keep = true; render(); setStat('Ascolto…');
     try { engine = pickEngine(); showEngine(); await engine.start(); }
     catch (e) {
       listening = false; engine = null; render();

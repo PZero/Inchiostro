@@ -277,7 +277,16 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #dbox[hidden] { display: none }
 #dbox.on { border-color: #d03b30; animation: dbox 1.4s ease-in-out infinite }
 #dbox.drag { opacity: .75; animation: none }
-#dbox .dgrip { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; font: 600 11px var(--font); color: #fff; background: var(--accent); padding: 3px 8px; border-radius: 6px; white-space: nowrap; user-select: none }
+#dbox.pass { pointer-events: none; border-style: dotted; background: none }
+#dbox.pass .dgrip { pointer-events: auto; padding-left: 2px }
+#dbox.pass .dgrip span { display: none }
+#textEd.wrap { white-space: pre-wrap; overflow-wrap: break-word }
+#dbox .dgrip { position: absolute; left: -2px; bottom: 100%; margin-bottom: 3px; display: flex; align-items: center; gap: 2px; font: 600 11px var(--font); color: #fff; background: var(--accent); padding: 0 2px 0 8px; height: 30px; border-radius: 6px; white-space: nowrap; user-select: none }
+#dbox .dgrip span { margin-right: 4px }
+#dbox .dgrip button { width: 30px; height: 26px; border: 0; border-radius: 5px; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; cursor: pointer; padding: 0 }
+#dbox .dgrip button:hover { background: rgba(255,255,255,.3) }
+#dbox .dgrip button[disabled] { opacity: .4; cursor: default }
+#dbox .dgrip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
 #dbox.on .dgrip { background: #d03b30 }
 #dbox .dph { display: none; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted) }
 #dbox.empty .dph { display: block }

@@ -1,5 +1,9 @@
 # Changelog – Inchiostro
 
+## 11/12/2026
+- app: dettatura offline circa due volte più veloce: Whisper usa 4 core del processore invece di uno (13 s di parlato trascritti in 10 s invece di 19 s); vale dalla seconda apertura dopo l'aggiornamento (v26)
+- app: sul riquadro della dettatura due pulsanti: matita per correggere il testo (le righe vanno a capo da sole) e copia di tutto il testo negli appunti; il riquadro resta visibile finita la dettatura, finché non si torna a scrivere, e ricompare selezionando il testo dettato (v26)
+
 ## 10/12/2026
 - app: maniglie anche in alto e in basso sul testo: si sceglie l'altezza e le righe si allargano o si stringono per starci, caratteri invariati (v25)
 - app: maniglie ai lati di un testo selezionato per cambiare la larghezza delle righe senza cambiare la grandezza dei caratteri; ingrandendo dagli angoli anche la larghezza delle righe cresce (prima il testo dettato diventava una colonna stretta) (v24)
