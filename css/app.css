@@ -321,4 +321,6 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 #voice .vstate { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px }
 #voice .vspin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); border-right-color: transparent; animation: vspin .8s linear infinite }
 @keyframes vspin { to { transform: rotate(360deg) } }
+#voice .vsum { padding: 4px 14px 6px; font-size: 13px; color: var(--muted); }
+#voice .vsum b { color: var(--ink); font-variant-numeric: tabular-nums; }
 #voice #vCopyAll { min-height: 32px; padding: 0 12px; font-size: 13px }

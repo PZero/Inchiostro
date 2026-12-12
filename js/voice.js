@@ -20,6 +20,7 @@ const V = (() => {
     <div class="vrec"><button id="vRec" class="vbtn"><i></i><span>Registra</span></button>
       <span id="vTime" class="vtime"></span><div id="vMeter" class="dmeter"><i></i></div>
       <button class="btn" id="vCopyAll" title="Copia in un solo testo tutte le trascrizioni del foglio, dalla più vecchia alla più recente">Copia tutto</button></div>
+    <div id="vSum" class="vsum" hidden></div>
     <div id="vList" class="vlist"></div>
     <small class="vinfo">Salvate sul disco di questo PC, nel database dell'app, insieme al foglio (WebM/Opus, circa 14 MB l'ora). Con <b>Scarica</b> ottieni il file .webm.</small>`;
   document.body.appendChild(el);
@@ -64,6 +65,14 @@ const V = (() => {
     try { texts = await Store.audioTexts(docId); } catch (_) { }
     if (el.hidden || !S.doc || S.doc.id !== docId) return;
     clearUrls();
+    // riepilogo: quante note, durata totale e spazio occupato (la nota in registrazione non conta finché non è chiusa)
+    const done = list.filter(r => !(rec && rec.id === r.id));
+    const sumEl = $('#vSum');
+    sumEl.hidden = !done.length;
+    if (done.length) {
+      const tot = done.reduce((s, r) => s + (r.dur || 0), 0), size = done.reduce((s, r) => s + (r.size || (r.blob && r.blob.size) || 0), 0);
+      sumEl.innerHTML = `<b>${fmtDur(tot)}</b> in tutto · ${done.length} ${done.length === 1 ? 'nota' : 'note'} · ${fmtSize(size)}`;
+    }
     if (!list.length) { listEl.innerHTML = '<p class="vempty">Nessuna nota vocale in questo foglio. Premi <b>Registra</b> e parla.</p>'; return; }
     listEl.innerHTML = list.map(r => {
       const live = rec && rec.id === r.id;

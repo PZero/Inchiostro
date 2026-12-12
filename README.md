@@ -234,6 +234,7 @@ Registra i tuoi pensieri legati al foglio aperto, senza fermare il lavoro.
 - Le note vengono salvate ogni 60 secondi mentre registri, così una chiusura improvvisa non fa perdere tutto.
 - Formato WebM/Opus: circa 14 MB per ora di registrazione.
 - **Trascrizione automatica in sottofondo**: ogni nota finita viene trasformata in testo da Whisper, offline, una alla volta dalla più vecchia, usando **un solo core** del processore. La registrazione in corso non ne risente e il PC resta libero. Il testo compare sotto la nota, con **Copia testo**. Si disattiva in Impostazioni → Dettatura.
+- In cima all'elenco, la **durata totale** delle note del foglio, quante sono e quanto spazio occupano.
 - **Copia tutto**: mette negli appunti tutte le trascrizioni del foglio in un solo testo, dalla più vecchia alla più recente, ognuna preceduta da data e ora.
 
 > Le note vocali sono nel database dell'app sul tuo PC. Il backup `.note` e l'esportazione di tutti i fogli
