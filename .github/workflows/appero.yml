@@ -1,0 +1,12 @@
+name: APPerò Quality
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  quality:
+    uses: PZero/APPero/.github/workflows/quality.yml@main

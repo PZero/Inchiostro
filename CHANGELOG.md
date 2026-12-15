@@ -1,5 +1,8 @@
 # Changelog – Inchiostro
 
+## 15/12/2026
+- repo: pronto per APPerò: `appero.json`, workflow `appero.yml`, descrizioni IT/EN e screenshot in `store/`, pagina `privacy.html`, screenshot nel manifest (v31)
+
 ## 12/12/2026
 - app: il pannello delle note vocali mostra la durata totale del foglio, il numero di note e lo spazio occupato (v30)
 

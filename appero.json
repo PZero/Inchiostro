@@ -1,0 +1,17 @@
+{
+  "$schema": "https://pzero.github.io/APPero/schema/appero.v1.json",
+  "url": "https://pzero.github.io/Inchiostro/",
+  "category": "productivity",
+  "secondaryCategory": "graphics-design",
+  "subtitle": {
+    "it": "Appunti a mano libera",
+    "en": "Freehand notes, infinite page"
+  },
+  "description": {
+    "it": "store/description.it.md",
+    "en": "store/description.en.md"
+  },
+  "languages": ["it"],
+  "privacyPolicy": "https://pzero.github.io/Inchiostro/privacy.html",
+  "support": "https://github.com/PZero/Inchiostro/issues"
+}

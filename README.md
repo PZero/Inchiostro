@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://pzero.github.io/Inchiostro/"><b>Apri l'app</b></a>
-  &nbsp;·&nbsp; versione <code>inchiostro-v27</code>
+  &nbsp;·&nbsp; versione <code>inchiostro-v31</code>
   &nbsp;·&nbsp; <a href="CHANGELOG.md">Novità</a>
 </p>
 
