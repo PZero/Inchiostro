@@ -17,6 +17,12 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "screenshots": [
+    { "src": "store/phone-1.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Foglio infinito con penna e forme" },
+    { "src": "store/phone-2.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Pagine-cornice" },
+    { "src": "store/phone-3.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Libreria dei fogli" },
+    { "src": "store/phone-4.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Impostazioni" }
+  ],
   "shortcuts": [
     { "name": "Nuovo foglio", "short_name": "Nuovo", "url": "./?new=1", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ],
